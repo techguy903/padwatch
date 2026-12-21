@@ -167,6 +167,30 @@ public struct StreamFeedClient: Sendable {
     }
 }
 
+/// Tracks a continuous waiting/stalled interval and fires once at `timeout`.
+public struct RebufferWatch: Equatable, Sendable {
+    public static let timeout: TimeInterval = 15
+    public private(set) var waitingSince: Date?
+
+    public init() {}
+
+    /// Returns true the first time `isWaiting` has stayed true for `timeout`.
+    /// A non-waiting sample clears the interval. The clock resets after a hit so a later stall can arm again.
+    public mutating func observe(isWaiting: Bool, now: Date, timeout: TimeInterval = RebufferWatch.timeout) -> Bool {
+        guard isWaiting else {
+            waitingSince = nil
+            return false
+        }
+        guard let waitingSince else {
+            self.waitingSince = now
+            return false
+        }
+        guard now.timeIntervalSince(waitingSince) >= timeout else { return false }
+        self.waitingSince = nil
+        return true
+    }
+}
+
 public enum SlateReason: String, Codable, Equatable, Sendable {
     case playbackFailed
     case playbackEnded
@@ -227,6 +251,16 @@ public struct StreamFallbackStateMachine: Equatable, Sendable {
 
     public mutating func playbackEnded() {
         demote(reason: .playbackEnded)
+    }
+
+    /// A rebuffer that outlasts `RebufferWatch.timeout` leaves the spinner for the fallback slate.
+    public mutating func stallTimedOut() {
+        switch phase {
+        case .liveHLS, .replayOrStandby:
+            phase = .countdownSlate(.playbackFailed)
+        case .countdownSlate:
+            break
+        }
     }
 
     /// Moves to the next configured source. The automatic failure path demotes within the current source first.

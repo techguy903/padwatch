@@ -234,6 +234,12 @@ final class AppModel: ObservableObject {
         machine = updated
     }
 
+    func notePlaybackStalled() {
+        var updated = machine
+        updated.stallTimedOut()
+        machine = updated
+    }
+
     func switchToBackup() {
         var updated = machine
         updated.switchToBackup()

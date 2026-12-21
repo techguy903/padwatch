@@ -95,7 +95,7 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home.watchLive"].waitForExistence(timeout: 5))
 
         let settings = app.buttons["home.settings"]
-        XCTAssertTrue(moveFocus(to: settings, pressing: .up))
+        XCTAssertTrue(moveFocus(to: settings, pressing: .right))
         XCUIRemote.shared.press(.select)
         let disclaimer = app.staticTexts["settings.disclaimer"]
         XCTAssertTrue(disclaimer.waitForExistence(timeout: 5))

@@ -21,6 +21,8 @@ struct PlayerView: View {
     @State private var overlay: PlayerOverlay?
     @AppStorage("com.padwatch.miniHUDPinned") private var miniPinned = false
     @State private var hideHUD: Task<Void, Never>?
+    @State private var showGestureHint = true
+    @State private var hideHint: Task<Void, Never>?
 
     var body: some View {
         ZStack {
@@ -45,19 +47,33 @@ struct PlayerView: View {
             if miniPinned, overlay != .hud {
                 miniHUD
             }
-            if overlay == nil {
+            if overlay == nil && showGestureHint {
                 gestureHint
             }
+        }
+        .onPlayPauseCommand {
+            playback.togglePlayPause()
         }
         .onAppear {
             playback.onFailed = { model.notePlaybackFailure() }
             playback.onEnded = { model.notePlaybackEnded() }
+            playback.onStalled = { model.notePlaybackStalled() }
             syncPlayback()
             focus = isSlate ? .backup : .video
+            fadeGestureHint()
         }
         .onDisappear {
             hideHUD?.cancel()
+            hideHint?.cancel()
             playback.stop()
+        }
+        .onChange(of: overlay) { _, newOverlay in
+            if newOverlay == nil {
+                fadeGestureHint()
+            } else {
+                hideHint?.cancel()
+                showGestureHint = false
+            }
         }
         .onChange(of: model.machine.phase) { _, _ in
             syncPlayback()
@@ -129,34 +145,37 @@ struct PlayerView: View {
     private var streamSwitcher: some View {
         VStack {
             Spacer()
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Streams")
-                    .font(.title2.weight(.bold))
-                ForEach(model.streams) { stream in
-                    Button {
-                        model.activateStream(stream.id)
-                        closeOverlay()
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(stream.title)
-                                    .font(.title3.weight(.semibold))
-                                Text(stream.subtitle ?? "")
-                                    .font(.callout)
-                                    .foregroundStyle(Theme.muted)
+                    .font(.title3.weight(.bold))
+                ScrollView(.horizontal) {
+                    HStack(spacing: 18) {
+                        ForEach(model.streams) { stream in
+                            Button {
+                                model.activateStream(stream.id)
+                                closeOverlay()
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(stream.badge.rawValue)
+                                        .font(.caption.weight(.heavy))
+                                        .foregroundStyle(stream.badge == .live ? Theme.go : Theme.muted)
+                                    Text(stream.title)
+                                        .font(.headline.weight(.semibold))
+                                        .lineLimit(2)
+                                }
+                                .frame(width: 320, alignment: .leading)
+                                .padding(.vertical, 6)
                             }
-                            Spacer()
-                            Text(stream.badge.rawValue)
-                                .font(.headline.weight(.heavy))
+                            .buttonStyle(.card)
+                            .focused($focus, equals: .stream(stream.id))
+                            .accessibilityIdentifier("player.stream.\(stream.id)")
                         }
-                        .padding(.horizontal, 8)
                     }
-                    .buttonStyle(.card)
-                    .focused($focus, equals: .stream(stream.id))
-                    .accessibilityIdentifier("player.stream.\(stream.id)")
+                    .padding(.vertical, 4)
                 }
             }
-            .padding(32)
+            .padding(.horizontal, 28)
+            .padding(.vertical, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.ultraThinMaterial)
             .padding(.horizontal, TVOverscan.horizontal)
@@ -273,6 +292,16 @@ struct PlayerView: View {
                 .foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func fadeGestureHint() {
+        hideHint?.cancel()
+        showGestureHint = true
+        hideHint = Task {
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled else { return }
+            showGestureHint = false
+        }
     }
 
     private func openSwitcher() {

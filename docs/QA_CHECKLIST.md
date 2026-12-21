@@ -1,0 +1,51 @@
+# PadWatch Public App Store & MVP QA checklist
+
+Locked checks before a TestFlight or App Store submission. A row is done only when it was exercised on an Apple TV, not only in the simulator.
+
+## Trademark hygiene (Guideline 5.2.1)
+
+- [ ] The product name on the home screen and in App Store Connect is PadWatch. The bundle id is `com.padwatch.tvos`.
+- [ ] The app icon, top shelf art, and in-app branding do not use SpaceX, Starship, Falcon, or SpaceX logos or trade dress.
+- [ ] Settings → About shows the unofficial disclaimer: PadWatch is not affiliated with, endorsed by, or sponsored by SpaceX.
+- [ ] Launch titles that contain a third-party vehicle name are shown as schedule data, not as the app's own brand.
+
+## Stream rights (Guideline 5.2.3)
+
+- [ ] Playback is in-app HLS only. There is no web view, no YouTube handoff, and no social-post scraping.
+- [ ] YouTube and non-`https` URLs are rejected and never become the current item.
+- [ ] `DefaultStreams.json` contains only URLs that were fetched in this change and returned HTTP 200 `#EXTM3U` with playable variant playlists. Empty slots stay `null`.
+- [ ] The NASA+ slot is the verified NASA+ linear master. Launch Broadcast and Public Media Playlist stay empty until a rights-cleared direct HLS URL is verified the same way.
+- [ ] An optional X API token stays in the Keychain and is sent only as an `Authorization` header for a configured media key.
+
+## No-launch completeness (Guidelines 2.1 and 4.2)
+
+- [ ] Cold launch with no upcoming orbital flight still shows the countdown shell, the status pill, Watch Live, the streams shelf, and all four condition tiles.
+- [ ] Watch Live plays the bundled NASA+ HLS stream without any user-entered URL, including between launches.
+- [ ] A failed, ended, or 15-second stalled stream replaces the spinner with the fallback slate. Switch to Backup is focused.
+- [ ] Switching streams, pinning the mini HUD, and returning Home still works when the schedule is empty.
+
+## Four feeds, cached independently
+
+- [ ] Surface, upper winds, beach & road, and airspace each show their own value and `Last updated` line.
+- [ ] Forcing one feed to fail leaves the other three on screen with their previous values.
+- [ ] A stale tile is labeled as cached and does not blank a fresh sibling.
+- [ ] Pulling the app forward again refreshes each feed on its own TTL. A failed refresh keeps the last good payload and its original timestamp.
+
+## Siri Remote focus and Menu stack
+
+- [ ] Cold launch focuses Watch Live. Select opens the player.
+- [ ] Dismissing the player returns focus to the control that opened it: Watch Live, or the specific stream card.
+- [ ] About sits beside Watch Live. Right from Watch Live opens About. The conditions strip is fully visible at 1080p.
+- [ ] Play/Pause toggles the current item. Menu closes an overlay first, then leaves the player, then leaves Home for the Apple TV home screen.
+- [ ] Swipe up opens the horizontal stream shelf along the bottom. Swipe down opens the HUD, which dismisses itself after about 10 seconds. The gesture hint fades after about 5 seconds of playback.
+
+## Pre-TestFlight Apple TV soak
+
+Run on Apple TV 4K at 1080p, tvOS 17 or newer, for a full evening with the network left as the reviewer will have it.
+
+- [ ] `swift test` in `Packages/PadWatchCore` is green, and the unsigned `appletvsimulator` build succeeds.
+- [ ] Watch the bundled NASA+ stream for at least 15 minutes. The display stays awake while video is playing.
+- [ ] Leave playback (Menu) and let a stream play to completion. The Apple TV is allowed to sleep again after end, stall fallback, or dismiss.
+- [ ] Pull the network for more than 15 seconds during playback. The fallback slate appears with Switch to Backup, not an endless spinner.
+- [ ] Rejoin the network, Switch to Backup, and confirm the shelf stays a single horizontal row with three or four feeds.
+- [ ] Confirm About, the token field, and the four condition tiles after the soak. No tile is blank because a sibling failed.
