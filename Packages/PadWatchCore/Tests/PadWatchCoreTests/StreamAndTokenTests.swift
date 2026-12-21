@@ -97,11 +97,47 @@ final class StreamAndTokenTests: XCTestCase {
         XCTAssertEqual(resolved.provider, .xBroadcast)
     }
 
+    func testStallTimeoutTransitionsToFallbackSlate() {
+        var machine = StreamFallbackStateMachine(catalog: [source(id: "live")])
+        guard case .liveHLS = machine.phase else {
+            return XCTFail("Expected live HLS, got \(machine.phase)")
+        }
+        var watch = RebufferWatch()
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        XCTAssertFalse(watch.observe(isWaiting: true, now: start))
+        XCTAssertFalse(watch.observe(isWaiting: true, now: start.addingTimeInterval(14)))
+        XCTAssertFalse(watch.observe(isWaiting: false, now: start.addingTimeInterval(14.5)))
+        XCTAssertFalse(watch.observe(isWaiting: true, now: start.addingTimeInterval(16)))
+        XCTAssertFalse(watch.observe(isWaiting: true, now: start.addingTimeInterval(30)))
+        XCTAssertTrue(watch.observe(isWaiting: true, now: start.addingTimeInterval(31)))
+        machine.stallTimedOut()
+        XCTAssertEqual(machine.phase, .countdownSlate(.playbackFailed))
+
+        var standby = StreamFallbackStateMachine(catalog: [source(id: "replay", badge: .standby)])
+        standby.stallTimedOut()
+        XCTAssertEqual(standby.phase, .countdownSlate(.playbackFailed))
+        standby.stallTimedOut()
+        XCTAssertEqual(standby.phase, .countdownSlate(.playbackFailed))
+    }
+
     func testBundledCatalogHasThreeDirectFeeds() throws {
         let entries = try StreamCatalog.bundled()
         XCTAssertEqual(entries.map(\.id), ["launch-broadcast", "public-media", "nasa-plus"])
         XCTAssertEqual(entries.map(\.provider), [.xBroadcast, .publicPlaylist, .nasaPlus])
-        XCTAssertTrue(entries.allSatisfy { $0.hlsURL == nil && $0.mediaKey == nil })
+        XCTAssertNil(entries[0].hlsURL)
+        XCTAssertNil(entries[0].replayOrStandbyURL)
+        XCTAssertNil(entries[0].mediaKey)
+        XCTAssertNil(entries[1].hlsURL)
+        XCTAssertNil(entries[1].replayOrStandbyURL)
+        XCTAssertEqual(
+            entries[2].hlsURL?.absoluteString,
+            "https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8"
+        )
+        XCTAssertTrue(entries[2].initiallyLive)
+        XCTAssertNil(entries[2].replayOrStandbyURL)
+        let nasa = StreamCatalog.source(from: entries[2], resolvedLiveURL: nil)
+        XCTAssertEqual(nasa.badge, .live)
+        XCTAssertEqual(StreamFallbackStateMachine.phase(for: nasa), .liveHLS(nasa))
     }
 
     func testRemoteCatalogCachesAndFallsBackToBundle() async throws {

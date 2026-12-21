@@ -13,6 +13,8 @@ struct HomeView: View {
     @Namespace private var homeFocusNamespace
     @State private var showPlayer = false
     @State private var showSettings = false
+    /// The Home control that opened the player. Dismissal returns focus here.
+    @State private var playerOrigin: HomeFocus = .watchLive
 
     var body: some View {
         NavigationStack {
@@ -38,12 +40,17 @@ struct HomeView: View {
                 SettingsView()
             }
         }
-        .fullScreenCover(isPresented: $showPlayer) {
+        .fullScreenCover(isPresented: $showPlayer, onDismiss: restorePlayerOrigin) {
             PlayerView()
                 .environmentObject(model)
         }
-        .onAppear { focus = .watchLive }
-        .defaultFocus($focus, .watchLive)
+        .onAppear { focus = playerOrigin }
+        .onChange(of: showPlayer) { _, isPresented in
+            if !isPresented {
+                restorePlayerOrigin()
+            }
+        }
+        .defaultFocus($focus, playerOrigin)
     }
 
     private var header: some View {
@@ -100,24 +107,26 @@ struct HomeView: View {
     }
 
     private var watchButton: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        HStack(alignment: .center, spacing: 24) {
+            watchLiveButton
             Button {
                 showSettings = true
             } label: {
                 Text("About")
                     .font(.title3.weight(.semibold))
+                    .frame(minWidth: 220, minHeight: 76)
             }
             .buttonStyle(.card)
             .focused($focus, equals: .settings)
             .accessibilityIdentifier("home.settings")
-            watchLiveButton
+            Spacer(minLength: 0)
         }
     }
 
     private var watchLiveButton: some View {
         Button {
+            openPlayer(from: .watchLive)
             model.watchPreferred()
-            showPlayer = true
         } label: {
             Text("Watch Live")
                 .font(.system(size: 32, weight: .bold))
@@ -126,7 +135,6 @@ struct HomeView: View {
         .buttonStyle(.borderedProminent)
         .tint(Theme.amber)
         .focused($focus, equals: .watchLive)
-        .prefersDefaultFocus(in: homeFocusNamespace)
         .accessibilityIdentifier("home.watchLive")
     }
 
@@ -139,8 +147,8 @@ struct HomeView: View {
                 HStack(spacing: 22) {
                     ForEach(model.streams) { stream in
                         Button {
+                            openPlayer(from: .stream(stream.id))
                             model.activateStream(stream.id)
-                            showPlayer = true
                         } label: {
                             StreamCard(stream: stream)
                         }
@@ -199,6 +207,15 @@ struct HomeView: View {
             }
         }
         .accessibilityIdentifier("home.conditions")
+    }
+
+    private func openPlayer(from origin: HomeFocus) {
+        playerOrigin = origin
+        showPlayer = true
+    }
+
+    private func restorePlayerOrigin() {
+        focus = playerOrigin
     }
 
     private func tileFallback(_ state: FeedLoadState) -> String {
