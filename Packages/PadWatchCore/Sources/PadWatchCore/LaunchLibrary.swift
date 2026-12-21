@@ -1,0 +1,147 @@
+import Foundation
+
+/// Launch Library 2 v2.3.0 upcoming-launch client.
+///
+/// Fresh responses are cached for 7 minutes, inside the requested 5–10 minute window.
+/// An app that refreshes whenever the cache expires stays near 8–9 requests/hour,
+/// under the 15 request/hour free tier. Video and webcast URLs in the payload are ignored.
+public struct LaunchLibraryClient: Sendable {
+    public static let cacheKey = "ll2.upcoming.spacex.normal.v1"
+    /// 7 minutes. Stays inside the 5–10 minute cache window.
+    public static let freshTTL: TimeInterval = 7 * 60
+    public static let upcomingURL = URLLiteral.make(
+        "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?mode=normal&limit=25&lsp__id=121"
+    )
+
+    public var http: any HTTPFetching
+    public var cache: any ResponseCaching
+    public var upcomingURL: URL
+    public var now: @Sendable () -> Date
+    public var freshTTL: TimeInterval
+
+    public init(
+        http: any HTTPFetching,
+        cache: any ResponseCaching,
+        upcomingURL: URL = LaunchLibraryClient.upcomingURL,
+        now: @escaping @Sendable () -> Date = { Date() },
+        freshTTL: TimeInterval = LaunchLibraryClient.freshTTL
+    ) {
+        self.http = http
+        self.cache = cache
+        self.upcomingURL = upcomingURL
+        self.now = now
+        self.freshTTL = freshTTL
+    }
+
+    public func cached() -> FeedSnapshot<LaunchSchedule>? {
+        RevalidatingLoader(cache: cache, now: now).cached(key: Self.cacheKey, ttl: freshTTL)
+    }
+
+    public func load() async -> FeedSnapshot<LaunchSchedule> {
+        let loader = RevalidatingLoader(cache: cache, now: now)
+        return await loader.load(key: Self.cacheKey, ttl: freshTTL) {
+            var request = URLRequest(url: upcomingURL)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await http.data(for: request)
+            let body = try HTTP.validate(response, data: data)
+            return try LaunchLibraryParser.schedule(from: body)
+        }
+    }
+}
+
+public enum LaunchLibraryParser {
+    public static func schedule(from data: Data) throws -> LaunchSchedule {
+        let decoded: LL2Response
+        do {
+            decoded = try JSONDecoder().decode(LL2Response.self, from: data)
+        } catch {
+            throw FeedError.undecodable
+        }
+        let launches = decoded.results.map { $0.launch }
+        let orbital = LaunchFilter.sorted(launches.filter(LaunchFilter.isOrbitalSpaceX))
+        return LaunchSchedule(launches: orbital)
+    }
+}
+
+private struct LL2Response: Decodable {
+    var results: [LL2LaunchDTO]
+}
+
+private struct LL2LaunchDTO: Decodable {
+    var id: String
+    var name: String
+    var net: String?
+    var windowStart: String?
+    var windowEnd: String?
+    var status: LL2StatusDTO?
+    var launchServiceProvider: LL2ProviderDTO?
+    var mission: LL2MissionDTO?
+    var rocket: LL2RocketDTO?
+    var pad: LL2PadDTO?
+    var webcastLive: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, net, status, mission, rocket, pad
+        case windowStart = "window_start"
+        case windowEnd = "window_end"
+        case launchServiceProvider = "launch_service_provider"
+        case webcastLive = "webcast_live"
+    }
+
+    var launch: Launch {
+        Launch(
+            id: id,
+            name: name,
+            provider: launchServiceProvider?.name ?? "",
+            providerID: launchServiceProvider?.id,
+            vehicle: rocket?.configuration?.name,
+            mission: mission?.name,
+            orbit: mission?.orbit?.abbrev ?? mission?.orbit?.name,
+            pad: pad?.name,
+            location: pad?.location?.name,
+            net: net.flatMap(FeedCoding.date(from:)),
+            windowStart: windowStart.flatMap(FeedCoding.date(from:)),
+            windowEnd: windowEnd.flatMap(FeedCoding.date(from:)),
+            status: LaunchStatus.from(id: status?.id, abbrev: status?.abbrev, name: status?.name),
+            webcastExpected: webcastLive ?? false
+        )
+    }
+}
+
+private struct LL2StatusDTO: Decodable {
+    var id: Int?
+    var name: String?
+    var abbrev: String?
+}
+
+private struct LL2ProviderDTO: Decodable {
+    var id: Int?
+    var name: String?
+}
+
+private struct LL2MissionDTO: Decodable {
+    var name: String?
+    var orbit: LL2OrbitDTO?
+}
+
+private struct LL2OrbitDTO: Decodable {
+    var name: String?
+    var abbrev: String?
+}
+
+private struct LL2RocketDTO: Decodable {
+    var configuration: LL2ConfigurationDTO?
+}
+
+private struct LL2ConfigurationDTO: Decodable {
+    var name: String?
+}
+
+private struct LL2PadDTO: Decodable {
+    var name: String?
+    var location: LL2LocationDTO?
+}
+
+private struct LL2LocationDTO: Decodable {
+    var name: String?
+}
