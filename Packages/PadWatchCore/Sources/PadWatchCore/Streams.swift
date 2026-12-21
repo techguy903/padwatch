@@ -1,0 +1,342 @@
+import Foundation
+
+public enum StreamProvider: String, Codable, Equatable, Sendable {
+    case xBroadcast
+    case publicPlaylist
+    case nasaPlus
+}
+
+public enum StreamBadge: String, Codable, Equatable, Sendable {
+    case live = "LIVE"
+    case standby = "STANDBY"
+}
+
+public struct StreamSource: Codable, Equatable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var subtitle: String?
+    public var provider: StreamProvider
+    public var hlsURL: URL?
+    public var standbyURL: URL?
+    public var badge: StreamBadge
+
+    public init(
+        id: String,
+        title: String,
+        subtitle: String? = nil,
+        provider: StreamProvider,
+        hlsURL: URL? = nil,
+        standbyURL: URL? = nil,
+        badge: StreamBadge
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.provider = provider
+        self.hlsURL = hlsURL
+        self.standbyURL = standbyURL
+        self.badge = badge
+    }
+}
+
+public struct StreamCatalogEntry: Codable, Equatable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var subtitle: String?
+    public var provider: StreamProvider
+    public var hlsURL: URL?
+    public var replayOrStandbyURL: URL?
+    public var mediaKey: String?
+    public var initiallyLive: Bool
+
+    public init(
+        id: String,
+        title: String,
+        subtitle: String? = nil,
+        provider: StreamProvider,
+        hlsURL: URL? = nil,
+        replayOrStandbyURL: URL? = nil,
+        mediaKey: String? = nil,
+        initiallyLive: Bool = false
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.provider = provider
+        self.hlsURL = hlsURL
+        self.replayOrStandbyURL = replayOrStandbyURL
+        self.mediaKey = mediaKey
+        self.initiallyLive = initiallyLive
+    }
+}
+
+public enum StreamURLPolicy {
+    public static func directHLS(_ url: URL?) -> URL? {
+        guard let url, let scheme = url.scheme?.lowercased(), scheme == "https" else { return nil }
+        let host = url.host?.lowercased() ?? ""
+        let blocked = ["youtube.com", "youtu.be", "youtube-nocookie.com", "m.youtube.com"]
+        if blocked.contains(where: { host == $0 || host.hasSuffix(".\($0)") }) {
+            return nil
+        }
+        return url
+    }
+}
+
+public enum StreamCatalog {
+    public static func bundled() throws -> [StreamCatalogEntry] {
+        guard let url = Bundle.module.url(forResource: "DefaultStreams", withExtension: "json") else {
+            throw FeedError.emptyBody
+        }
+        return try entries(from: Data(contentsOf: url))
+    }
+
+    public static func entries(from data: Data) throws -> [StreamCatalogEntry] {
+        let document: Document
+        do {
+            document = try JSONDecoder().decode(Document.self, from: data)
+        } catch {
+            throw FeedError.undecodable
+        }
+        return document.entries
+    }
+
+    public static func source(from entry: StreamCatalogEntry, resolvedLiveURL: URL?) -> StreamSource {
+        let resolved = StreamURLPolicy.directHLS(resolvedLiveURL)
+        let configured = StreamURLPolicy.directHLS(entry.hlsURL)
+        let standby = StreamURLPolicy.directHLS(entry.replayOrStandbyURL)
+        let live = resolved ?? configured
+        let badge: StreamBadge = (resolved != nil || (entry.initiallyLive && configured != nil)) ? .live : .standby
+        return StreamSource(
+            id: entry.id,
+            title: entry.title,
+            subtitle: entry.subtitle,
+            provider: entry.provider,
+            hlsURL: live,
+            standbyURL: standby,
+            badge: badge
+        )
+    }
+
+    private struct Document: Decodable {
+        var entries: [StreamCatalogEntry]
+    }
+}
+
+public struct StreamFeedClient: Sendable {
+    public static let cacheKey = "streams.catalog.v1"
+    public static let freshTTL: TimeInterval = 10 * 60
+
+    public var http: any HTTPFetching
+    public var cache: any ResponseCaching
+    public var remoteURL: URL?
+    public var now: @Sendable () -> Date
+    public var freshTTL: TimeInterval
+
+    public init(
+        http: any HTTPFetching,
+        cache: any ResponseCaching,
+        remoteURL: URL? = nil,
+        now: @escaping @Sendable () -> Date = { Date() },
+        freshTTL: TimeInterval = StreamFeedClient.freshTTL
+    ) {
+        self.http = http
+        self.cache = cache
+        self.remoteURL = remoteURL
+        self.now = now
+        self.freshTTL = freshTTL
+    }
+
+    public func load() async -> [StreamCatalogEntry] {
+        let bundled = (try? StreamCatalog.bundled()) ?? []
+        guard let remoteURL, StreamURLPolicy.directHLS(remoteURL) != nil else {
+            return bundled
+        }
+        let snapshot: FeedSnapshot<[StreamCatalogEntry]> = await RevalidatingLoader(cache: cache, now: now)
+            .load(key: Self.cacheKey, ttl: freshTTL) {
+                let request = URLRequest(url: remoteURL)
+                let (data, response) = try await http.data(for: request)
+                let body = try HTTP.validate(response, data: data)
+                let entries = try StreamCatalog.entries(from: body)
+                if entries.isEmpty { throw FeedError.unparsed }
+                return entries
+            }
+        if let entries = snapshot.value, !entries.isEmpty {
+            return entries
+        }
+        return bundled
+    }
+}
+
+public enum SlateReason: String, Codable, Equatable, Sendable {
+    case playbackFailed
+    case playbackEnded
+    case noLiveStream
+}
+
+public enum StreamPhase: Equatable, Sendable {
+    case liveHLS(StreamSource)
+    case replayOrStandby(StreamSource)
+    case countdownSlate(SlateReason)
+}
+
+public struct StreamFallbackStateMachine: Equatable, Sendable {
+    public private(set) var catalog: [StreamSource]
+    public private(set) var index: Int
+    public private(set) var phase: StreamPhase
+
+    public init(catalog: [StreamSource], index: Int = 0) {
+        self.catalog = catalog
+        if catalog.isEmpty {
+            self.index = 0
+            self.phase = .countdownSlate(.noLiveStream)
+            return
+        }
+        let clamped = min(max(0, index), catalog.count - 1)
+        self.index = clamped
+        self.phase = Self.phase(for: catalog[clamped])
+    }
+
+    public var current: StreamSource? {
+        catalog.indices.contains(index) ? catalog[index] : nil
+    }
+
+    public static func phase(for source: StreamSource) -> StreamPhase {
+        if source.badge == .live, StreamURLPolicy.directHLS(source.hlsURL) != nil {
+            return .liveHLS(source)
+        }
+        if StreamURLPolicy.directHLS(source.standbyURL) != nil || StreamURLPolicy.directHLS(source.hlsURL) != nil {
+            return .replayOrStandby(source)
+        }
+        return .countdownSlate(.noLiveStream)
+    }
+
+    public mutating func activate(_ source: StreamSource) {
+        if let existing = catalog.firstIndex(where: { $0.id == source.id }) {
+            catalog[existing] = source
+            index = existing
+        } else {
+            catalog.append(source)
+            index = catalog.count - 1
+        }
+        phase = Self.phase(for: source)
+    }
+
+    public mutating func playbackFailed() {
+        demote(reason: .playbackFailed)
+    }
+
+    public mutating func playbackEnded() {
+        demote(reason: .playbackEnded)
+    }
+
+    /// Moves to the next configured source. The automatic failure path demotes within the current source first.
+    public mutating func switchToBackup() {
+        guard catalog.count > 1 else {
+            phase = .countdownSlate(.noLiveStream)
+            return
+        }
+        index = (index + 1) % catalog.count
+        phase = Self.phase(for: catalog[index])
+    }
+
+    public mutating func replaceCatalog(_ catalog: [StreamSource]) {
+        let currentID = self.catalog.indices.contains(index) ? self.catalog[index].id : nil
+        let previous = phase
+        self.catalog = catalog
+        if let currentID, let newIndex = catalog.firstIndex(where: { $0.id == currentID }) {
+            index = newIndex
+            if case .countdownSlate = previous {
+                phase = Self.phase(for: catalog[newIndex])
+            }
+        } else if catalog.isEmpty {
+            index = 0
+            phase = .countdownSlate(.noLiveStream)
+        } else {
+            index = 0
+            phase = Self.phase(for: catalog[0])
+        }
+    }
+
+    private mutating func demote(reason: SlateReason) {
+        switch phase {
+        case .liveHLS(let source):
+            if StreamURLPolicy.directHLS(source.standbyURL) != nil {
+                phase = .replayOrStandby(source)
+            } else {
+                phase = .countdownSlate(reason)
+            }
+        case .replayOrStandby:
+            phase = .countdownSlate(reason)
+        case .countdownSlate:
+            break
+        }
+    }
+}
+
+public struct XBroadcastResolver: Sendable {
+    public var http: any HTTPFetching
+    public var tokenStore: any TokenStoring
+    public var urlForMediaKey: @Sendable (String) -> URL
+
+    public init(
+        http: any HTTPFetching,
+        tokenStore: any TokenStoring,
+        urlForMediaKey: @escaping @Sendable (String) -> URL = { mediaKey in
+            XBroadcastResolver.defaultURL(mediaKey: mediaKey)
+        }
+    ) {
+        self.http = http
+        self.tokenStore = tokenStore
+        self.urlForMediaKey = urlForMediaKey
+    }
+
+    public static func defaultURL(mediaKey: String) -> URL {
+        let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
+        let encoded = mediaKey.addingPercentEncoding(withAllowedCharacters: allowed) ?? mediaKey
+        return URLLiteral.make("https://api.x.com/1.1/live_video_stream/status/\(encoded).json")
+    }
+
+    /// Resolves a configured media key through the official API. Does nothing unless a bearer token is stored.
+    /// The token is sent only as an Authorization header and is never included in the returned URL.
+    public func resolve(mediaKey: String?) async -> URL? {
+        let key = mediaKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !key.isEmpty else { return nil }
+        guard let token = try? tokenStore.loadBearerToken()?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty else {
+            return nil
+        }
+        var request = URLRequest(url: urlForMediaKey(key))
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            let (data, response) = try await http.data(for: request)
+            guard (200 ..< 300).contains(response.statusCode) else { return nil }
+            return XBroadcastParser.hlsURL(from: data)
+        } catch {
+            return nil
+        }
+    }
+}
+
+public enum XBroadcastParser {
+    public static func hlsURL(from data: Data) -> URL? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        if let found = findURL(in: json) {
+            return StreamURLPolicy.directHLS(found)
+        }
+        return nil
+    }
+
+    private static func findURL(in value: Any) -> URL? {
+        if let dictionary = value as? [String: Any] {
+            if let source = dictionary["source"] as? [String: Any], let location = source["location"] as? String, let url = URL(string: location) {
+                return url
+            }
+            for key in ["playback_url", "hls_url", "location"] {
+                if let string = dictionary[key] as? String, let url = URL(string: string) {
+                    return url
+                }
+            }
+        }
+        return nil
+    }
+}

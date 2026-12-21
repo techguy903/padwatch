@@ -1,0 +1,70 @@
+name: PadWatch
+options:
+  bundleIdPrefix: com.padwatch
+  deploymentTarget:
+    tvOS: "17.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+packages:
+  PadWatchCore:
+    path: Packages/PadWatchCore
+targets:
+  PadWatch:
+    type: application
+    platform: tvOS
+    sources:
+      - path: PadWatch
+    dependencies:
+      - package: PadWatchCore
+        product: PadWatchCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.padwatch.tvos
+        PRODUCT_NAME: PadWatch
+        TARGETED_DEVICE_FAMILY: "3"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: PadWatch
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon"
+        ENABLE_PREVIEWS: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+  PadWatchUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources:
+      - path: PadWatchUITests
+    dependencies:
+      - target: PadWatch
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.padwatch.tvos.uitests
+        TEST_TARGET_NAME: PadWatch
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+schemes:
+  PadWatch:
+    build:
+      targets:
+        PadWatch: all
+        PadWatchUITests:
+          - test
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PadWatchUITests

@@ -1,0 +1,498 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0CD084E2D62889375ACFD5EC /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31B9C05F9943E347233649CB /* Theme.swift */; };
+		0DA115D2A967175C04C3481A /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1098A5151AC90955E5B8A498 /* HomeView.swift */; };
+		260F2A9FAE45DF830DB76039 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19D70FEC7FCAC454F8C371C4 /* PlayerView.swift */; };
+		3B32D6622ED4290944CBEF47 /* PadWatchCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8F57341F9322CB4332A932BC /* PadWatchCore */; };
+		4A6E99D6632E624A7DB207B8 /* PadWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C50BBC4FB2458CAED8E734F /* PadWatchApp.swift */; };
+		55097FE145692CD2358E4B2E /* PlaybackController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCEECA2F4E9DA90C395FA7E3 /* PlaybackController.swift */; };
+		72A10F834EDB3EC3567FFAFE /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4062882B1D61CDE2E03150B /* AppModel.swift */; };
+		73B2A415FF0051FDC406530F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8E93C5C291D1EF8DC384635 /* SettingsView.swift */; };
+		798DC39B233616A0083ADC9F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 72D2120C2F48F8B79D60DC31 /* Assets.xcassets */; };
+		B7327A9DCABEC9BBD4820083 /* PadWatchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B4EB91CB2F1FF16D22A77A9 /* PadWatchUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		84264137D3C3207ED8CED30A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B96A03C794DF83F7CA6CB305 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E5EFFEFA03BB5CCA1EE3DC92;
+			remoteInfo = PadWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0B4EB91CB2F1FF16D22A77A9 /* PadWatchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadWatchUITests.swift; sourceTree = "<group>"; };
+		1098A5151AC90955E5B8A498 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		19D70FEC7FCAC454F8C371C4 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
+		31B9C05F9943E347233649CB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		6E86E6EB7BA733959EB06A96 /* PadWatchCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PadWatchCore; path = Packages/PadWatchCore; sourceTree = SOURCE_ROOT; };
+		72D2120C2F48F8B79D60DC31 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		9C50BBC4FB2458CAED8E734F /* PadWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadWatchApp.swift; sourceTree = "<group>"; };
+		9ECC97407ACF9E7E272A2215 /* PadWatchUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PadWatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DCEECA2F4E9DA90C395FA7E3 /* PlaybackController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackController.swift; sourceTree = "<group>"; };
+		DD3B9A2233FF6DBD3841707E /* PadWatch.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PadWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E4062882B1D61CDE2E03150B /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		E8E93C5C291D1EF8DC384635 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B35699FFDB5EC7B906E3D932 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3B32D6622ED4290944CBEF47 /* PadWatchCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2AE4FD6BE921851539CCDB4A /* PadWatchUITests */ = {
+			isa = PBXGroup;
+			children = (
+				0B4EB91CB2F1FF16D22A77A9 /* PadWatchUITests.swift */,
+			);
+			path = PadWatchUITests;
+			sourceTree = "<group>";
+		};
+		7EA42D1BB577691B8D445831 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				6E86E6EB7BA733959EB06A96 /* PadWatchCore */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		989F2C4981D5824898F75D51 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DD3B9A2233FF6DBD3841707E /* PadWatch.app */,
+				9ECC97407ACF9E7E272A2215 /* PadWatchUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A5A48E2F8699735111BEBC77 = {
+			isa = PBXGroup;
+			children = (
+				7EA42D1BB577691B8D445831 /* Packages */,
+				FAAD1A3A963EF501C4A5F22D /* PadWatch */,
+				2AE4FD6BE921851539CCDB4A /* PadWatchUITests */,
+				989F2C4981D5824898F75D51 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FAAD1A3A963EF501C4A5F22D /* PadWatch */ = {
+			isa = PBXGroup;
+			children = (
+				E4062882B1D61CDE2E03150B /* AppModel.swift */,
+				72D2120C2F48F8B79D60DC31 /* Assets.xcassets */,
+				1098A5151AC90955E5B8A498 /* HomeView.swift */,
+				9C50BBC4FB2458CAED8E734F /* PadWatchApp.swift */,
+				DCEECA2F4E9DA90C395FA7E3 /* PlaybackController.swift */,
+				19D70FEC7FCAC454F8C371C4 /* PlayerView.swift */,
+				E8E93C5C291D1EF8DC384635 /* SettingsView.swift */,
+				31B9C05F9943E347233649CB /* Theme.swift */,
+			);
+			path = PadWatch;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		90DBE4101D371BCDDF1838BC /* PadWatchUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1FD3C3EB5AA78A6ABCC91A32 /* Build configuration list for PBXNativeTarget "PadWatchUITests" */;
+			buildPhases = (
+				AD6D67F324D38619E668735A /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CB733CAD8FE7AC9CCBAE0CC8 /* PBXTargetDependency */,
+			);
+			name = PadWatchUITests;
+			packageProductDependencies = (
+			);
+			productName = PadWatchUITests;
+			productReference = 9ECC97407ACF9E7E272A2215 /* PadWatchUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		E5EFFEFA03BB5CCA1EE3DC92 /* PadWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF912FD108BB30C67DA5EC57 /* Build configuration list for PBXNativeTarget "PadWatch" */;
+			buildPhases = (
+				CBAD5EE267913137034CFE7F /* Sources */,
+				8BAAE06AF0135A49B42FA730 /* Resources */,
+				B35699FFDB5EC7B906E3D932 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PadWatch;
+			packageProductDependencies = (
+				8F57341F9322CB4332A932BC /* PadWatchCore */,
+			);
+			productName = PadWatch;
+			productReference = DD3B9A2233FF6DBD3841707E /* PadWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B96A03C794DF83F7CA6CB305 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					90DBE4101D371BCDDF1838BC = {
+						TestTargetID = E5EFFEFA03BB5CCA1EE3DC92;
+					};
+				};
+			};
+			buildConfigurationList = B93455F4F98684E03984D25F /* Build configuration list for PBXProject "PadWatch" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = A5A48E2F8699735111BEBC77;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5D1873487CB40980D68437BF /* XCLocalSwiftPackageReference "Packages/PadWatchCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 989F2C4981D5824898F75D51 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E5EFFEFA03BB5CCA1EE3DC92 /* PadWatch */,
+				90DBE4101D371BCDDF1838BC /* PadWatchUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8BAAE06AF0135A49B42FA730 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				798DC39B233616A0083ADC9F /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AD6D67F324D38619E668735A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B7327A9DCABEC9BBD4820083 /* PadWatchUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CBAD5EE267913137034CFE7F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				72A10F834EDB3EC3567FFAFE /* AppModel.swift in Sources */,
+				0DA115D2A967175C04C3481A /* HomeView.swift in Sources */,
+				4A6E99D6632E624A7DB207B8 /* PadWatchApp.swift in Sources */,
+				55097FE145692CD2358E4B2E /* PlaybackController.swift in Sources */,
+				260F2A9FAE45DF830DB76039 /* PlayerView.swift in Sources */,
+				73B2A415FF0051FDC406530F /* SettingsView.swift in Sources */,
+				0CD084E2D62889375ACFD5EC /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CB733CAD8FE7AC9CCBAE0CC8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E5EFFEFA03BB5CCA1EE3DC92 /* PadWatch */;
+			targetProxy = 84264137D3C3207ED8CED30A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		04FF6BB086BD08C35049CE7C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		41071BBAFC257004081D56E8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PadWatch;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.padwatch.tvos;
+				PRODUCT_NAME = PadWatch;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		45283BBACD35F437370DE5C1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.padwatch.tvos.uitests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = PadWatch;
+			};
+			name = Release;
+		};
+		4CB9399D791DA200D4D375F3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PadWatch;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.padwatch.tvos;
+				PRODUCT_NAME = PadWatch;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		68F62B6C538C9F6D8C9A18AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+		7D66527344552FD9BC0D0C11 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.padwatch.tvos.uitests;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = PadWatch;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1FD3C3EB5AA78A6ABCC91A32 /* Build configuration list for PBXNativeTarget "PadWatchUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7D66527344552FD9BC0D0C11 /* Debug */,
+				45283BBACD35F437370DE5C1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B93455F4F98684E03984D25F /* Build configuration list for PBXProject "PadWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				04FF6BB086BD08C35049CE7C /* Debug */,
+				68F62B6C538C9F6D8C9A18AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FF912FD108BB30C67DA5EC57 /* Build configuration list for PBXNativeTarget "PadWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				41071BBAFC257004081D56E8 /* Debug */,
+				4CB9399D791DA200D4D375F3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		5D1873487CB40980D68437BF /* XCLocalSwiftPackageReference "Packages/PadWatchCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/PadWatchCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8F57341F9322CB4332A932BC /* PadWatchCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PadWatchCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = B96A03C794DF83F7CA6CB305 /* Project object */;
+}

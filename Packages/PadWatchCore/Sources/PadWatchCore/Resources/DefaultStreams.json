@@ -1,0 +1,34 @@
+{
+  "entries": [
+    {
+      "id": "launch-broadcast",
+      "title": "Launch Broadcast",
+      "subtitle": "Configured live broadcast",
+      "provider": "xBroadcast",
+      "hlsURL": null,
+      "replayOrStandbyURL": null,
+      "mediaKey": null,
+      "initiallyLive": false
+    },
+    {
+      "id": "public-media",
+      "title": "Public Media Playlist",
+      "subtitle": "Direct public HLS playlist",
+      "provider": "publicPlaylist",
+      "hlsURL": null,
+      "replayOrStandbyURL": null,
+      "mediaKey": null,
+      "initiallyLive": false
+    },
+    {
+      "id": "nasa-plus",
+      "title": "NASA+",
+      "subtitle": "Official public HLS",
+      "provider": "nasaPlus",
+      "hlsURL": null,
+      "replayOrStandbyURL": null,
+      "mediaKey": null,
+      "initiallyLive": false
+    }
+  ]
+}

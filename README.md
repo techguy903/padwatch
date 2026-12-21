@@ -1,1 +1,80 @@
-# padwatch
+# PadWatch
+
+PadWatch is an unofficial tvOS 17+ app for watching a launch countdown and direct HLS video on Apple TV. The interface is a dark 10-foot layout: a large `T-` / `LIVE` / `T+` countdown, a `GO` / `HOLD` / `SCRUBBED` status pill, a default-focused **Watch Live** button, a horizontal Streams shelf, and a four-tile Starbase conditions strip.
+
+Playback stays inside the app. There is no web view, no YouTube handoff, and no scraping of social posts. Streams play only when a direct `https` HLS URL is configured, or when an optional X API bearer token resolves a media key that you configured.
+
+## Architecture
+
+```
+PadWatch.xcodeproj          tvOS 17 app + UI tests (generated from project.yml)
+PadWatch/                   SwiftUI + AVKit player, focus, settings
+Packages/PadWatchCore/      Swift package, macOS 14 and tvOS 17
+```
+
+`PadWatchCore` holds the models and the network edge:
+
+- Launch Library 2 v2.3.0 upcoming launches (`https://ll.thespacedevs.com/2.3.0/launches/upcoming/`), filtered to SpaceX orbital flights. Explicit suborbital orbits are dropped. Webcast and video page URLs in that payload are ignored.
+- Responses are fresh for 7 minutes, inside the 5–10 minute window, so a foreground app stays under the 15 request/hour free tier. A failed refresh keeps the previous payload and its original `lastUpdated` time.
+- Four Starbase feeds, each cached on its own and unable to blank the others:
+  1. NWS (`https://api.weather.gov`) for the KBRO / Starbase point `25.997,-97.157`: temperature, wind, gusts, alerts.
+  2. Open-Meteo (`https://api.open-meteo.com/v1/forecast`) for the same point: surface wind and gusts plus 1000 / 850 / 700 / 500 hPa winds.
+  3. Beach and road status parsed from `https://starbase.texas.gov/beach-road-access`. An office-closure banner is not treated as a beach closure. A page that does not parse does not replace a good cache.
+  4. FAA TFR list (`https://tfr.faa.gov/tfrapi/getTfrList`), plus a GeoJSON shape, limited to Starbase, Boca Chica, Brownsville, and South Padre notices or geometry near that point.
+- `StreamSource` and `StreamFallbackStateMachine`: `liveHLS` → `replayOrStandby` → `countdownSlate`.
+- The built-in catalog has three slots: a configured X / broadcast media key, a public direct HLS playlist, and NASA+. YouTube and non-https URLs are rejected. The NASA+ and public-playlist URLs ship empty. The public NASA TV masters checked while building this slice no longer serve playable variant playlists, so the app does not advertise a dead stream as live. Set a real `https` HLS URL in `Packages/PadWatchCore/Sources/PadWatchCore/Resources/DefaultStreams.json`, or point Settings at an `https` JSON catalog with the same `entries` shape.
+- Optional X API bearer token in the Keychain (`KeychainTokenStore`). It is sent only as an `Authorization` header to `https://api.x.com/1.1/live_video_stream/status/{mediaKey}.json` when a catalog entry has a media key. The token is not logged and is not written back into the text field.
+
+The player is a full-screen `AVPlayerViewController` with system controls hidden. Active playback sets `isIdleTimerDisabled`. Swipe up opens the stream switcher, swipe down opens the Starbase HUD (it hides after 10 seconds), and the HUD can pin a mini HUD. Menu closes an overlay first, then leaves the player, then leaves Home for the Apple TV home screen. A dropped or not-yet-live stream shows a focused fallback slate with the countdown and **Switch to Backup**.
+
+Home content is inset by the tvOS overscan margins, 90 pt horizontal and 60 pt vertical. The player is full bleed.
+
+## Build and test
+
+The Xcode project is generated from `project.yml` with XcodeGen and checked in, so `xcodebuild` does not need a generate step. Signing is off for the simulator.
+
+```sh
+cd Packages/PadWatchCore
+swift test
+
+cd ../..
+xcodebuild -project PadWatch.xcodeproj -scheme PadWatch -sdk appletvsimulator CODE_SIGNING_ALLOWED=NO build
+
+xcodebuild -project PadWatch.xcodeproj -scheme PadWatch -sdk appletvsimulator \
+  -destination 'platform=tvOS Simulator,name=Apple TV 4K (4th generation) (at 1080p),OS=27.2' \
+  CODE_SIGNING_ALLOWED=NO test
+```
+
+Regenerate the project after adding files:
+
+```sh
+xcodegen generate
+```
+
+### This machine
+
+`xcodebuild -version`
+
+```
+Xcode 27.2
+Build version 27B52
+```
+
+`xcodebuild -showsdks` includes `appletvsimulator27.2`. On the first check, `xcrun simctl runtime list` had only iOS 26.5 and iOS 27.2 disk images, and `xcrun simctl list devices available` had no Apple TV. The tvOS 27.2 simulator runtime (24K150, arm64) was then installed with `xcodebuild -downloadPlatform tvOS -architectureVariant arm64`. After that, the available devices included:
+
+- Apple TV 4K (4th generation)
+- Apple TV 4K (4th generation) (at 1080p)
+
+`swift test` in `Packages/PadWatchCore`: 46 tests, 0 failures.
+
+`xcodebuild ... -sdk appletvsimulator CODE_SIGNING_ALLOWED=NO build`: `** BUILD SUCCEEDED **`.
+
+`xcodebuild test` on Apple TV 4K (4th generation) at 1080p, tvOS 27.2: `PadWatchUITests` 4 tests, `** TEST SUCCEEDED **` (cold launch, default-focus fallback slate, backup switch plus Menu stack, swipe-down HUD, About disclaimer).
+
+## App Store review notes
+
+- The product name is PadWatch and the bundle id is `com.padwatch.tvos`. The name, bundle id, and icon art do not use SpaceX, Starship, Falcon, or SpaceX logos. Guideline 5.2.1: Settings → About states that PadWatch is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX.
+- Schedule names come from the public Launch Library feed and can contain third-party vehicle names. That text is data, not the app's brand.
+- No `WKWebView`, no YouTube redirect, and no social-post scraping. HLS URLs are configured, or resolved from a configured media key with a user-supplied token.
+- Launch Library 2, NWS, Open-Meteo, the Starbase beach-and-road page, and the FAA TFR list are free public endpoints. The app does not call a paid API.
+- The X API token is optional, stored in the Keychain, and used only for the configured broadcast lookup.
