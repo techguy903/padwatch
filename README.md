@@ -4,6 +4,8 @@ PadWatch is an unofficial tvOS 17+ app for watching a launch countdown and direc
 
 Playback stays inside the app. There is no web view, no YouTube handoff, and no scraping of social posts. Streams play only when a direct `https` HLS URL is configured, or when an optional X API bearer token resolves a media key that you configured.
 
+PadWatch has no analytics, no tracking, no ads, and no account. The privacy policy is [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md). App Store copy and review notes are [docs/APP_STORE_METADATA.md](docs/APP_STORE_METADATA.md).
+
 ## Architecture
 
 ```
@@ -70,6 +72,38 @@ Build version 27B52
 `xcodebuild ... -sdk appletvsimulator CODE_SIGNING_ALLOWED=NO build`: `** BUILD SUCCEEDED **`.
 
 `xcodebuild test` on Apple TV 4K (4th generation) at 1080p, tvOS 27.2: `PadWatchUITests` 4 tests, `** TEST SUCCEEDED **` (cold launch, default-focus fallback slate, backup switch plus Menu stack, swipe-down HUD, About disclaimer).
+
+## Installing on Apple TV
+
+The checked-in project leaves code signing off so the simulator command above stays an unsigned build. An install on a real Apple TV turns signing on for that run and selects a team. Copy [docs/ExportOptions.plist.template](docs/ExportOptions.plist.template) and replace `YOUR_APPLE_TEAM_ID` before an App Store Connect export. The template sets `method` to `app-store-connect` and `signingStyle` to `automatic`.
+
+### TestFlight
+
+TestFlight needs a paid Apple Developer Program membership. The membership shows the Team ID.
+
+1. Select the PadWatch target, choose that team, and allow automatic signing for the device archive. Leave the committed `CODE_SIGNING_ALLOWED = NO` in place for simulator builds; override it on the signed archive.
+2. Archive for Any Apple TV Device (`generic/platform=tvOS`) with Product → Archive.
+3. Distribute App → App Store Connect. The command-line equivalent, after the Team ID is filled in:
+
+```sh
+cp docs/ExportOptions.plist.template /tmp/ExportOptions.plist
+xcodebuild -exportArchive \
+  -archivePath build/PadWatch.xcarchive \
+  -exportPath build/export \
+  -exportOptionsPlist /tmp/ExportOptions.plist
+```
+
+4. In App Store Connect, add the build to TestFlight and invite testers.
+5. On the Apple TV, open TestFlight, sign in with the tester Apple ID, and install PadWatch.
+
+### Free 7-day Xcode sideload
+
+Xcode can sign PadWatch with the Personal Team from a free Apple ID and copy it over Wi-Fi to an Apple TV paired with that Mac. There is no TestFlight and no App Store listing on this path. The free development profile lasts 7 days. When it expires, the Apple TV will not launch the app until you run it from Xcode again. The Mac and the Apple TV have to be on the same Wi-Fi network. If Xcode will not register the Apple TV on a Personal Team, use the paid membership above.
+
+1. On the Apple TV, open Settings → Remotes and Devices → Remote App and Devices and leave that screen up.
+2. On the Mac, open Xcode → Window → Devices and Simulators, select the Apple TV, and enter the pairing code shown on the TV.
+3. Select the PadWatch scheme and the paired Apple TV as the run destination. Set the signing team to your Personal Team and allow signing for this run.
+4. Product → Run. Xcode installs PadWatch over Wi-Fi.
 
 ## App Store review notes
 
