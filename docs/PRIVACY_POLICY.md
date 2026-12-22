@@ -12,7 +12,7 @@ PadWatch includes no analytics, no tracking, and no advertising. It does not req
 
 If you type a bearer token in Settings, PadWatch stores it only in this Apple TV's Keychain. The item is limited to this device and is available after the first unlock. The token is not written into logs and is not copied back into the text field.
 
-PadWatch sends that token only as an `Authorization: Bearer` header to `https://api.x.com`, and only to resolve a broadcast media key you configured (`/1.1/live_video_stream/status/{mediaKey}.json`). The token is not added to the video URL that comes back. If no token is saved, that request is never made. Remove Token deletes the Keychain item. Deleting the app deletes it as well.
+PadWatch sends that token only as an `Authorization: Bearer` header to `https://api.x.com`, and only to resolve a broadcast media key you configured or an X broadcast id discovered from public launch webcast metadata (`/1.1/live_video_stream/status/{mediaKey}.json`). The token is not added to the video URL that comes back. If no token is saved, that request is never made. Remove Token deletes the Keychain item. Deleting the app deletes it as well.
 
 The bundled NASA+ stream and the rest of the app work without a token.
 
@@ -29,6 +29,7 @@ PadWatch requests free public sources so it can show a countdown, conditions, an
 - Open-Meteo forecast winds at `https://api.open-meteo.com`
 - The public beach and road page at `https://starbase.texas.gov/beach-road-access`
 - FAA temporary flight restriction notices at `https://tfr.faa.gov`
+- SpaceX public launch and webcast metadata at `https://www.spacex.com/launches/`
 - Video from direct https HLS addresses, including the bundled public NASA+ live playlist
 
 Responses are cached on the Apple TV so a failed refresh can keep the last good value. PadWatch does not run an account server and does not attach an advertising identifier. Requests identify the app with the user agent `PadWatch/1.0 (https://github.com/techguy903/padwatch; unofficial)`.

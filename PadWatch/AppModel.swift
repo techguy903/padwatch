@@ -96,6 +96,7 @@ final class AppModel: ObservableObject {
                     temperatureFahrenheit: 78,
                     windSpeedMPH: 9,
                     windDirectionDegrees: 100,
+                    humidityPercent: 64,
                     alerts: []
                 ),
                 lastUpdated: now.addingTimeInterval(-120),
@@ -127,7 +128,6 @@ final class AppModel: ObservableObject {
         )
         let streams = [
             StreamSource(id: "launch-broadcast", title: "Launch Broadcast", subtitle: "Configured live broadcast", provider: .xBroadcast, badge: .standby),
-            StreamSource(id: "public-media", title: "Public Media Playlist", subtitle: "Direct public HLS playlist", provider: .publicPlaylist, badge: .standby),
             StreamSource(id: "nasa-plus", title: "NASA+", subtitle: "Official public HLS", provider: .nasaPlus, badge: .standby)
         ]
         model.streams = streams
@@ -161,10 +161,15 @@ final class AppModel: ObservableObject {
         let remote = URL(string: catalogURL.trimmingCharacters(in: .whitespacesAndNewlines))
         let feed = StreamFeedClient(http: backend.http, cache: backend.cache, remoteURL: remote, now: clock)
         let resolver = XBroadcastResolver(http: backend.http, tokenStore: backend.tokens)
+        let discovery = SpaceXLiveDiscoveryClient(http: backend.http, tokenStore: backend.tokens, resolver: resolver)
+        let discoveredLiveURL = await discovery.liveHLSURL(hero: hero)
         let entries = await feed.load()
         var sources: [StreamSource] = []
         for entry in entries {
-            let resolved = entry.provider == .xBroadcast ? await resolver.resolve(mediaKey: entry.mediaKey) : nil
+            var resolved = entry.provider == .xBroadcast ? await resolver.resolve(mediaKey: entry.mediaKey) : nil
+            if resolved == nil, entry.id == "launch-broadcast" || entry.provider == .xBroadcast {
+                resolved = discoveredLiveURL
+            }
             sources.append(StreamCatalog.source(from: entry, resolvedLiveURL: resolved))
         }
         streams = sources

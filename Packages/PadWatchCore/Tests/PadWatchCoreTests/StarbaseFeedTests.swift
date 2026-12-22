@@ -41,10 +41,55 @@ final class StarbaseFeedTests: XCTestCase {
         XCTAssertNil(weather.windGustMPH)
         XCTAssertEqual(weather.windDirectionDegrees, 100)
         XCTAssertEqual(weather.windLine, "E 9 mph")
+        XCTAssertNil(weather.humidityPercent)
+        XCTAssertEqual(weather.humidityLine, "Humidity unavailable")
+        XCTAssertEqual(weather.temperatureHeadline, "78°F")
+        XCTAssertEqual(weather.conditionLine, "Partly Cloudy")
         XCTAssertEqual(weather.alerts.map(\.event), ["Wind Advisory"])
         XCTAssertEqual(weather.observedAt, Fixture.date("2026-12-21T21:53:00Z"))
         XCTAssertTrue(NWSClient.pointsURL.absoluteString.contains("25.997,-97.157"))
         XCTAssertTrue(NWSClient.alertsURL.absoluteString.contains("point=25.997%2C-97.157") || NWSClient.alertsURL.absoluteString.contains("point=25.997,-97.157"))
+    }
+
+    func testNWSParsesRelativeHumidityWhenPresent() async throws {
+        let http = StubHTTP()
+        http.add(url: NWSClient.pointsURL, body: Fixture.data(#"{"properties":{"observationStations":"https://api.weather.gov/gridpoints/BRO/91,9/stations"}}"#))
+        http.add(matching: "/gridpoints/BRO/91,9/stations", body: Fixture.data(#"{"features":[{"properties":{"stationIdentifier":"KBRO"}}]}"#))
+        http.add(matching: "/stations/KBRO/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "textDescription":"Mostly Cloudy",
+          "temperature":{"unitCode":"wmoUnit:degC","value":23.9},
+          "relativeHumidity":{"unitCode":"wmoUnit:percent","value":87.4},
+          "windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":100},
+          "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":14.76}
+        }}
+        """))
+        http.add(url: NWSClient.alertsURL, body: Fixture.data(#"{"features":[]}"#))
+        let snapshot = await NWSClient(http: http, cache: MemoryResponseCache()).load()
+        let weather = try XCTUnwrap(snapshot.value)
+        XCTAssertEqual(weather.humidityPercent ?? 0, 87.4, accuracy: 0.01)
+        XCTAssertEqual(weather.humidityLine, "Humidity 87%")
+        XCTAssertEqual(weather.temperatureHeadline, "75°F")
+        XCTAssertEqual(weather.conditionLine, "Mostly Cloudy")
+        XCTAssertEqual(weather.windLine, "E 9 mph")
+    }
+
+    func testNWSHumidityNilWhenRelativeHumidityMissingOrNull() async throws {
+        let http = StubHTTP()
+        http.add(url: NWSClient.pointsURL, body: Fixture.data(#"{"properties":{"observationStations":"https://api.weather.gov/gridpoints/BRO/91,9/stations"}}"#))
+        http.add(matching: "/gridpoints/BRO/91,9/stations", body: Fixture.data(#"{"features":[{"properties":{"stationIdentifier":"KBRO"}}]}"#))
+        http.add(matching: "/stations/KBRO/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "textDescription":"Clear",
+          "temperature":{"unitCode":"wmoUnit:degC","value":20},
+          "relativeHumidity":{"unitCode":"wmoUnit:percent","value":null}
+        }}
+        """))
+        http.add(url: NWSClient.alertsURL, body: Fixture.data(#"{"features":[]}"#))
+        let snapshot = await NWSClient(http: http, cache: MemoryResponseCache()).load()
+        let weather = try XCTUnwrap(snapshot.value)
+        XCTAssertNil(weather.humidityPercent)
+        XCTAssertEqual(weather.humidityLine, "Humidity unavailable")
     }
 
     func testNWSFailureUsesCachedObservation() async throws {

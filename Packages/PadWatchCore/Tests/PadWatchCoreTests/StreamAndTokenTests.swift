@@ -120,24 +120,24 @@ final class StreamAndTokenTests: XCTestCase {
         XCTAssertEqual(standby.phase, .countdownSlate(.playbackFailed))
     }
 
-    func testBundledCatalogHasThreeDirectFeeds() throws {
+    func testBundledCatalogHasTwoDirectFeeds() throws {
         let entries = try StreamCatalog.bundled()
-        XCTAssertEqual(entries.map(\.id), ["launch-broadcast", "public-media", "nasa-plus"])
-        XCTAssertEqual(entries.map(\.provider), [.xBroadcast, .publicPlaylist, .nasaPlus])
+        XCTAssertEqual(entries.map(\.id), ["launch-broadcast", "nasa-plus"])
+        XCTAssertEqual(entries.map(\.provider), [.xBroadcast, .nasaPlus])
         XCTAssertNil(entries[0].hlsURL)
         XCTAssertNil(entries[0].replayOrStandbyURL)
         XCTAssertNil(entries[0].mediaKey)
-        XCTAssertNil(entries[1].hlsURL)
-        XCTAssertNil(entries[1].replayOrStandbyURL)
         XCTAssertEqual(
-            entries[2].hlsURL?.absoluteString,
+            entries[1].hlsURL?.absoluteString,
             "https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8"
         )
-        XCTAssertTrue(entries[2].initiallyLive)
-        XCTAssertNil(entries[2].replayOrStandbyURL)
-        let nasa = StreamCatalog.source(from: entries[2], resolvedLiveURL: nil)
+        XCTAssertTrue(entries[1].initiallyLive)
+        XCTAssertNil(entries[1].replayOrStandbyURL)
+        let nasa = StreamCatalog.source(from: entries[1], resolvedLiveURL: nil)
         XCTAssertEqual(nasa.badge, .live)
         XCTAssertEqual(StreamFallbackStateMachine.phase(for: nasa), .liveHLS(nasa))
+        let launch = StreamCatalog.source(from: entries[0], resolvedLiveURL: nil)
+        XCTAssertEqual(launch.badge, .standby)
     }
 
     func testRemoteCatalogCachesAndFallsBackToBundle() async throws {
@@ -161,7 +161,145 @@ final class StreamAndTokenTests: XCTestCase {
 
         let noRemote = StreamFeedClient(http: offline, cache: MemoryResponseCache(), remoteURL: nil)
         let bundled = await noRemote.load()
-        XCTAssertEqual(bundled.map(\.id), ["launch-broadcast", "public-media", "nasa-plus"])
+        XCTAssertEqual(bundled.map(\.id), ["launch-broadcast", "nasa-plus"])
+        XCTAssertEqual(bundled.map(\.provider), [.xBroadcast, .nasaPlus])
+    }
+
+    func testWebcastLinkExtractsBroadcastIDsAndDirectHLS() {
+        XCTAssertEqual(WebcastLink.broadcastID(from: "https://x.com/i/broadcasts/2YRrVkRznZoApm"), "2YRrVkRznZoApm")
+        XCTAssertEqual(WebcastLink.broadcastID(from: "https://twitter.com/i/broadcasts/1ypKdkNjlKqxW"), "1ypKdkNjlKqxW")
+        XCTAssertNil(WebcastLink.broadcastID(from: "https://www.youtube.com/watch?v=abc"))
+        XCTAssertEqual(
+            StreamURLPolicy.discoveredHLS(from: "https://media.example.com/live/master.m3u8")?.absoluteString,
+            "https://media.example.com/live/master.m3u8"
+        )
+        XCTAssertNil(StreamURLPolicy.discoveredHLS(from: "https://www.youtube.com/watch?v=abc"))
+        XCTAssertNil(StreamURLPolicy.discoveredHLS(from: "http://media.example.com/live.m3u8"))
+        XCTAssertNil(StreamURLPolicy.discoveredHLS(from: "https://x.com/i/broadcasts/abc"))
+        let scanned = WebcastLink.scan(#"watch https://cdn.example.com/spacex.m3u8 and https://x.com/i/broadcasts/AbC123"#)
+        XCTAssertEqual(scanned.hlsURL?.host, "cdn.example.com")
+        XCTAssertEqual(scanned.broadcastID, "AbC123")
+    }
+
+    func testDiscoveryUsesHeroDirectHLSWhenLive() async {
+        let http = StubHTTP()
+        http.failAll()
+        let hero = Launch(
+            id: "hero",
+            name: "Orbital",
+            provider: "SpaceX",
+            providerID: 121,
+            status: .go,
+            webcastExpected: true,
+            webcastHLSURL: URL(string: "https://media.example.com/spacex/live.m3u8"),
+            webcastBroadcastID: "abc",
+            webcastStreamLive: true
+        )
+        let client = SpaceXLiveDiscoveryClient(http: http, tokenStore: InMemoryTokenStore())
+        let url = await client.liveHLSURL(hero: hero)
+        XCTAssertEqual(url?.absoluteString, "https://media.example.com/spacex/live.m3u8")
+        XCTAssertTrue(http.requestedURLs.isEmpty)
+    }
+
+    func testDiscoveryRejectsYouTubeHeroURLAndFallsBackWithoutToken() async {
+        let http = StubHTTP()
+        http.add(url: SpaceXLiveDiscoveryClient.launchesPageURL, body: Fixture.data("<html>https://www.youtube.com/watch?v=abc</html>"))
+        http.add(url: SpaceXLiveDiscoveryClient.upcomingTilesURL, body: Fixture.data(#"[{"link":"starship-flight-16","isLive":false}]"#))
+        let hero = Launch(
+            id: "hero",
+            name: "Orbital",
+            provider: "SpaceX",
+            providerID: 121,
+            status: .inFlight,
+            webcastExpected: true,
+            webcastHLSURL: URL(string: "https://www.youtube.com/watch?v=abc"),
+            webcastBroadcastID: "2YRrVkRznZoApm",
+            webcastStreamLive: true
+        )
+        let client = SpaceXLiveDiscoveryClient(http: http, tokenStore: InMemoryTokenStore())
+        let discovered = await client.discover(hero: hero)
+        XCTAssertNil(discovered.hlsURL)
+        XCTAssertEqual(discovered.broadcastID, "2YRrVkRznZoApm")
+        XCTAssertTrue(discovered.isLive)
+        let url = await client.liveHLSURL(hero: hero)
+        XCTAssertNil(url)
+    }
+
+    func testDiscoveryResolvesHeroBroadcastWhenTokenPresent() async throws {
+        let http = StubHTTP()
+        http.add(url: SpaceXLiveDiscoveryClient.launchesPageURL, body: Fixture.data("<html></html>"))
+        http.add(url: SpaceXLiveDiscoveryClient.upcomingTilesURL, body: Fixture.data("[]"))
+        let mediaKey = "2YRrVkRznZoApm"
+        http.add(
+            url: XBroadcastResolver.defaultURL(mediaKey: mediaKey),
+            body: Fixture.data(#"{"source":{"location":"https://media.example.com/x/master.m3u8"}}"#)
+        )
+        let store = InMemoryTokenStore()
+        try store.saveBearerToken("token")
+        let hero = Launch(
+            id: "hero",
+            name: "Orbital",
+            provider: "SpaceX",
+            providerID: 121,
+            status: .go,
+            webcastExpected: true,
+            webcastBroadcastID: mediaKey
+        )
+        let url = await SpaceXLiveDiscoveryClient(http: http, tokenStore: store).liveHLSURL(hero: hero)
+        XCTAssertEqual(url?.absoluteString, "https://media.example.com/x/master.m3u8")
+    }
+
+    func testDiscoveryReadsSpaceXPageHLSAndMissionBroadcast() async {
+        let http = StubHTTP()
+        http.add(
+            url: SpaceXLiveDiscoveryClient.launchesPageURL,
+            body: Fixture.data(#"<html><a href="https://www.youtube.com/embed/xyz">yt</a><source src="https://media.example.com/sx.m3u8"></html>"#)
+        )
+        let pageClient = SpaceXLiveDiscoveryClient(http: http, tokenStore: InMemoryTokenStore())
+        let pageURL = await pageClient.liveHLSURL(hero: nil)
+        XCTAssertEqual(pageURL?.absoluteString, "https://media.example.com/sx.m3u8")
+
+        let liveHTTP = StubHTTP()
+        liveHTTP.add(url: SpaceXLiveDiscoveryClient.launchesPageURL, body: Fixture.data("<html><app-root></app-root></html>"))
+        liveHTTP.add(
+            url: SpaceXLiveDiscoveryClient.upcomingTilesURL,
+            body: Fixture.data(#"[{"link":"starship-flight-16","isLive":true}]"#)
+        )
+        liveHTTP.add(
+            url: SpaceXLiveDiscoveryClient.missionURL(id: "starship-flight-16"),
+            body: Fixture.data(#"{"webcasts":[{"videoId":"2YRrVkRznZoApm","streamingVideoType":"x-live-studio"}]}"#)
+        )
+        let discovered = await SpaceXLiveDiscoveryClient(http: liveHTTP, tokenStore: InMemoryTokenStore()).discover(hero: nil)
+        XCTAssertEqual(discovered.broadcastID, "2YRrVkRznZoApm")
+        XCTAssertTrue(discovered.isLive)
+        let unresolved = await SpaceXLiveDiscoveryClient(http: liveHTTP, tokenStore: InMemoryTokenStore()).liveHLSURL(hero: nil)
+        XCTAssertNil(unresolved)
+    }
+
+    func testDiscoveryFallsBackWhenNothingIsLive() async {
+        let http = StubHTTP()
+        http.add(url: SpaceXLiveDiscoveryClient.launchesPageURL, body: Fixture.data("<html></html>"))
+        http.add(url: SpaceXLiveDiscoveryClient.upcomingTilesURL, body: Fixture.data(#"[{"link":"sl-15-21","isLive":false}]"#))
+        let hero = Launch(
+            id: "hero",
+            name: "Orbital",
+            provider: "SpaceX",
+            providerID: 121,
+            status: .go,
+            webcastExpected: false,
+            webcastBroadcastID: "endedBroadcast",
+            webcastStreamLive: false
+        )
+        let client = SpaceXLiveDiscoveryClient(http: http, tokenStore: InMemoryTokenStore())
+        let discovered = await client.discover(hero: hero)
+        XCTAssertFalse(discovered.isLive)
+        let url = await client.liveHLSURL(hero: hero)
+        XCTAssertNil(url)
+        let standby = StreamCatalog.source(
+            from: StreamCatalogEntry(id: "launch-broadcast", title: "Launch Broadcast", provider: .xBroadcast),
+            resolvedLiveURL: url
+        )
+        XCTAssertEqual(standby.badge, .standby)
     }
 
     func testResolverDoesNothingWithoutTokenOrMediaKey() async {

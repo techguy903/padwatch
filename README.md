@@ -16,7 +16,7 @@ Packages/PadWatchCore/      Swift package, macOS 14 and tvOS 17
 
 `PadWatchCore` holds the models and the network edge:
 
-- Launch Library 2 v2.3.0 upcoming launches (`https://ll.thespacedevs.com/2.3.0/launches/upcoming/`), filtered to SpaceX orbital flights. Explicit suborbital orbits are dropped. Webcast and video page URLs in that payload are ignored.
+- Launch Library 2 v2.3.0 upcoming launches (`https://ll.thespacedevs.com/2.3.0/launches/upcoming/?mode=detailed`), filtered to SpaceX orbital flights. Explicit suborbital orbits are dropped. Webcast metadata (`vid_urls` / `vidURLs`, `webcast_live`) is parsed for a direct HTTPS `.m3u8` URL or an X broadcast id. YouTube and web-player URLs are ignored.
 - Responses are fresh for 7 minutes, inside the 5–10 minute window, so a foreground app stays under the 15 request/hour free tier. A failed refresh keeps the previous payload and its original `lastUpdated` time.
 - Four Starbase feeds, each cached on its own and unable to blank the others:
   1. NWS (`https://api.weather.gov`) for the KBRO / Starbase point `25.997,-97.157`: temperature, wind, gusts, alerts.
@@ -24,8 +24,9 @@ Packages/PadWatchCore/      Swift package, macOS 14 and tvOS 17
   3. Beach and road status parsed from `https://starbase.texas.gov/beach-road-access`. An office-closure banner is not treated as a beach closure. A page that does not parse does not replace a good cache.
   4. FAA TFR list (`https://tfr.faa.gov/tfrapi/getTfrList`), plus a GeoJSON shape, limited to Starbase, Boca Chica, Brownsville, and South Padre notices or geometry near that point.
 - `StreamSource` and `StreamFallbackStateMachine`: `liveHLS` → `replayOrStandby` → `countdownSlate`.
-- The built-in catalog has three slots: a configured X / broadcast media key, a public direct HLS playlist, and NASA+. YouTube and non-https URLs are rejected. The NASA+ slot ships the verified NASA+ linear master (`NASAPrime` / `NASAPlus`). The launch-broadcast and public-playlist URLs stay empty: the legacy NASA TV Akamai masters still 404 their variant playlists, and no public SpaceX HLS playlist verified. Set another `https` HLS URL in `Packages/PadWatchCore/Sources/PadWatchCore/Resources/DefaultStreams.json`, or point Settings at an `https` JSON catalog with the same `entries` shape.
-- Optional X API bearer token in the Keychain (`KeychainTokenStore`). It is sent only as an `Authorization` header to `https://api.x.com/1.1/live_video_stream/status/{mediaKey}.json` when a catalog entry has a media key. The token is not logged and is not written back into the text field.
+- The built-in catalog has two slots: Launch Broadcast and NASA+. YouTube and non-https URLs are rejected. The NASA+ slot ships the verified NASA+ linear master (`NASAPrime` / `NASAPlus`). Launch Broadcast stays on standby until a live direct HLS URL is discovered or a media key resolves. `StreamProvider.publicPlaylist` remains for custom remote catalogs. Set another `https` HLS URL in `Packages/PadWatchCore/Sources/PadWatchCore/Resources/DefaultStreams.json`, or point Settings at an `https` JSON catalog with the same `entries` shape.
+- Live SpaceX discovery checks the hero launch webcast metadata, then `https://www.spacex.com/launches/` and the public webcast JSON that page loads. A discovered X broadcast id is resolved through the official API when a Keychain token is saved. Watch Live prefers a live Launch Broadcast, then NASA+. With no live SpaceX HLS, Launch Broadcast stays on standby and Watch Live falls through to NASA+.
+- Optional X API bearer token in the Keychain (`KeychainTokenStore`). It is sent only as an `Authorization` header to `https://api.x.com/1.1/live_video_stream/status/{mediaKey}.json` when a catalog entry has a media key or discovery finds an X broadcast id. The token is not logged and is not written back into the text field.
 
 The player is a full-screen `AVPlayerViewController` with system controls hidden. Active playback sets `isIdleTimerDisabled`; playback ending, a stall timeout, and leaving the player clear it. The Siri Remote Play/Pause button toggles playback. The gesture hint fades after about 5 seconds. Swipe up opens a low horizontal stream shelf, swipe down opens the Starbase HUD (it hides after 10 seconds), and the HUD can pin a mini HUD. Menu closes an overlay first, then leaves the player, then leaves Home for the Apple TV home screen. Home restores focus to the Watch Live button or the stream card that opened the player. A dropped, stalled (15 seconds waiting), or not-yet-live stream shows a focused fallback slate with the countdown and **Switch to Backup**.
 
@@ -67,7 +68,7 @@ Build version 27B52
 - Apple TV 4K (4th generation)
 - Apple TV 4K (4th generation) (at 1080p)
 
-`swift test` in `Packages/PadWatchCore`: 46 tests, 0 failures.
+`swift test` in `Packages/PadWatchCore`: 56 tests, 0 failures.
 
 `xcodebuild ... -sdk appletvsimulator CODE_SIGNING_ALLOWED=NO build`: `** BUILD SUCCEEDED **`.
 
@@ -109,6 +110,6 @@ Xcode can sign PadWatch with the Personal Team from a free Apple ID and copy it 
 
 - The product name is PadWatch and the bundle id is `com.padwatch.tvos`. The name, bundle id, and icon art do not use SpaceX, Starship, Falcon, or SpaceX logos. Guideline 5.2.1: Settings → About states that PadWatch is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX.
 - Schedule names come from the public Launch Library feed and can contain third-party vehicle names. That text is data, not the app's brand.
-- No `WKWebView`, no YouTube redirect, and no social-post scraping. HLS URLs are configured, or resolved from a configured media key with a user-supplied token.
-- Launch Library 2, NWS, Open-Meteo, the Starbase beach-and-road page, and the FAA TFR list are free public endpoints. The app does not call a paid API.
-- The X API token is optional, stored in the Keychain, and used only for the configured broadcast lookup.
+- No `WKWebView`, no YouTube redirect, and no social-post scraping. HLS URLs are configured, discovered as direct `.m3u8` playlists, or resolved from a media key / X broadcast id with a user-supplied token.
+- Launch Library 2, NWS, Open-Meteo, the Starbase beach-and-road page, the FAA TFR list, and SpaceX public launch webcast metadata are free public endpoints. The app does not call a paid API.
+- The X API token is optional, stored in the Keychain, and used only for broadcast lookup.

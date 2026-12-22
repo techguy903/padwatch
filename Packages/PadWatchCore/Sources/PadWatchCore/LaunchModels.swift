@@ -58,8 +58,14 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
     public var windowStart: Date?
     public var windowEnd: Date?
     public var status: LaunchStatus
-    /// Informational only. Webcast pages are not opened or scraped.
+    /// True when Launch Library reports `webcast_live`.
     public var webcastExpected: Bool
+    /// Direct HTTPS HLS playlist discovered on the launch webcast metadata, if any.
+    public var webcastHLSURL: URL?
+    /// X broadcast id from `x.com/i/broadcasts/<id>` or `twitter.com/i/broadcasts/<id>`.
+    public var webcastBroadcastID: String?
+    /// True when a listed webcast is marked live, even if `webcast_live` is absent.
+    public var webcastStreamLive: Bool
 
     public init(
         id: String,
@@ -75,7 +81,10 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         windowStart: Date? = nil,
         windowEnd: Date? = nil,
         status: LaunchStatus,
-        webcastExpected: Bool = false
+        webcastExpected: Bool = false,
+        webcastHLSURL: URL? = nil,
+        webcastBroadcastID: String? = nil,
+        webcastStreamLive: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -91,6 +100,61 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         self.windowEnd = windowEnd
         self.status = status
         self.webcastExpected = webcastExpected
+        self.webcastHLSURL = webcastHLSURL
+        self.webcastBroadcastID = webcastBroadcastID
+        self.webcastStreamLive = webcastStreamLive
+    }
+
+    public var hasLiveWebcastHint: Bool {
+        webcastExpected || webcastStreamLive
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, provider, providerID, vehicle, mission, orbit, pad, location
+        case net, windowStart, windowEnd, status
+        case webcastExpected, webcastHLSURL, webcastBroadcastID, webcastStreamLive
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        provider = try container.decode(String.self, forKey: .provider)
+        providerID = try container.decodeIfPresent(Int.self, forKey: .providerID)
+        vehicle = try container.decodeIfPresent(String.self, forKey: .vehicle)
+        mission = try container.decodeIfPresent(String.self, forKey: .mission)
+        orbit = try container.decodeIfPresent(String.self, forKey: .orbit)
+        pad = try container.decodeIfPresent(String.self, forKey: .pad)
+        location = try container.decodeIfPresent(String.self, forKey: .location)
+        net = try container.decodeIfPresent(Date.self, forKey: .net)
+        windowStart = try container.decodeIfPresent(Date.self, forKey: .windowStart)
+        windowEnd = try container.decodeIfPresent(Date.self, forKey: .windowEnd)
+        status = try container.decode(LaunchStatus.self, forKey: .status)
+        webcastExpected = try container.decodeIfPresent(Bool.self, forKey: .webcastExpected) ?? false
+        webcastHLSURL = try container.decodeIfPresent(URL.self, forKey: .webcastHLSURL)
+        webcastBroadcastID = try container.decodeIfPresent(String.self, forKey: .webcastBroadcastID)
+        webcastStreamLive = try container.decodeIfPresent(Bool.self, forKey: .webcastStreamLive) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(provider, forKey: .provider)
+        try container.encodeIfPresent(providerID, forKey: .providerID)
+        try container.encodeIfPresent(vehicle, forKey: .vehicle)
+        try container.encodeIfPresent(mission, forKey: .mission)
+        try container.encodeIfPresent(orbit, forKey: .orbit)
+        try container.encodeIfPresent(pad, forKey: .pad)
+        try container.encodeIfPresent(location, forKey: .location)
+        try container.encodeIfPresent(net, forKey: .net)
+        try container.encodeIfPresent(windowStart, forKey: .windowStart)
+        try container.encodeIfPresent(windowEnd, forKey: .windowEnd)
+        try container.encode(status, forKey: .status)
+        try container.encode(webcastExpected, forKey: .webcastExpected)
+        try container.encodeIfPresent(webcastHLSURL, forKey: .webcastHLSURL)
+        try container.encodeIfPresent(webcastBroadcastID, forKey: .webcastBroadcastID)
+        try container.encode(webcastStreamLive, forKey: .webcastStreamLive)
     }
 }
 
