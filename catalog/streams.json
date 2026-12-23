@@ -3,12 +3,12 @@
     {
       "id": "launch-broadcast",
       "title": "SpaceX",
-      "subtitle": null,
+      "subtitle": "Starlink Group 15-21",
       "provider": "xBroadcast",
-      "hlsURL": null,
+      "hlsURL": "https://prod-fastly-p.video.pscp.tv/Transcoding/v1/hls/2dKrPqEaKJeVlP/non_transcode/pdxa/x-media-live-stream-pdxa/master_dynamic_delta.m3u8?type=live",
       "replayOrStandbyURL": null,
-      "mediaKey": null,
-      "initiallyLive": false
+      "mediaKey": "28_2130031312853422081",
+      "initiallyLive": true
     },
     {
       "id": "nasa-plus",
