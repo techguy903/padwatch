@@ -74,11 +74,12 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     public var conditionCardPadding: Double
     public var conditionCardCornerRadius: Double
 
-    /// Reserved for Nora's two upcoming-schedule cards. Not rendered yet.
+    /// Two-column Upcoming row that sits below Starbase Conditions.
     public var upcomingColumnCount: Int
     public var upcomingAdaptiveMinimum: Double
     public var upcomingCardMinHeight: Double
     public var upcomingSectionReservedHeight: Double
+    public var upcomingLaunchCount: Int
 
     public var estimatedCurrentHomeHeight: Double
     public var fitsCurrentHomeWithoutScrolling: Bool
@@ -101,7 +102,8 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
         safeAreaBottom: Double = 0,
         safeAreaTrailing: Double = 0,
         horizontalSizeClassIsCompact: Bool = false,
-        verticalSizeClassIsCompact: Bool = false
+        verticalSizeClassIsCompact: Bool = false,
+        upcomingLaunchCount: Int = 0
     ) -> HomeLayoutMetrics {
         let width = max(screenWidth, 1)
         let height = max(screenHeight, 1)
@@ -166,10 +168,11 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             upcomingColumnCount = 2
         }
 
-        let conditionCardMinHeight = size(175) * verticalCompression
-        let upcomingCardMinHeight = size(128) * verticalCompression
+        let conditionCardMinHeight = size(230) * verticalCompression
+        let upcomingCardMinHeight = size(172) * verticalCompression
         let upcomingSectionReservedHeight = type(29) + space(8) + upcomingCardMinHeight
             + (upcomingColumnCount == 1 ? upcomingCardMinHeight + upcomingGridSpacing : 0)
+        let visibleUpcomingCount = max(upcomingLaunchCount, 0)
 
         let estimatedCurrentHomeHeight =
             verticalMargin * 2
@@ -186,6 +189,9 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
 
         let fits = estimatedCurrentHomeHeight <= height + 1
         let contentHeight = rawContentHeight
+        // The live dashboard stays above the fold. Upcoming cards sit below it,
+        // so Home scrolls whenever at least one follow-on launch is present.
+        let prefersScrolling = !fits || visibleUpcomingCount >= 1
 
         return HomeLayoutMetrics(
             screenWidth: width,
@@ -222,10 +228,10 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             sectionFontSize: type(29),
             streamTitleFontSize: type(28),
             streamBadgeFontSize: type(12),
-            tileTitleFontSize: type(16),
-            tileValueFontSize: type(23),
-            tileLineFontSize: type(18),
-            tileFreshnessFontSize: type(15),
+            tileTitleFontSize: type(22),
+            tileValueFontSize: type(32),
+            tileLineFontSize: type(24),
+            tileFreshnessFontSize: type(19),
             watchLiveMinWidth: size(420),
             watchLiveMinHeight: size(64),
             aboutMinWidth: size(220),
@@ -236,21 +242,23 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             conditionColumnCount: conditionColumnCount,
             conditionAdaptiveMinimum: conditionMinCardWidth,
             conditionCardMinHeight: round(conditionCardMinHeight * 10) / 10,
-            conditionCardPadding: space(14),
+            conditionCardPadding: space(20),
             conditionCardCornerRadius: size(22),
             upcomingColumnCount: upcomingColumnCount,
             upcomingAdaptiveMinimum: upcomingMinCardWidth,
             upcomingCardMinHeight: round(upcomingCardMinHeight * 10) / 10,
             upcomingSectionReservedHeight: round(upcomingSectionReservedHeight * 10) / 10,
+            upcomingLaunchCount: visibleUpcomingCount,
             estimatedCurrentHomeHeight: round(estimatedCurrentHomeHeight * 10) / 10,
             fitsCurrentHomeWithoutScrolling: fits,
-            prefersVerticalScrolling: !fits
+            prefersVerticalScrolling: prefersScrolling
         )
     }
 
     private static func uncompressedEstimate(scale: Double) -> Double {
-        // Height of the current Home stack at this type scale, excluding margins.
-        (36 + 4 + 23 + 50 + 10 + 32 + 6 + 23 + 64 + 16 + 29 + 8 + 72 + 28 + 29 + 8 + 175) * scale
+        // Height of the live Home dashboard at this type scale, excluding margins
+        // and the below-the-fold Upcoming row.
+        (36 + 4 + 23 + 50 + 10 + 32 + 6 + 23 + 64 + 16 + 29 + 8 + 72 + 28 + 29 + 8 + 230) * scale
             + 18 * 4 * scale
     }
 }

@@ -1,6 +1,6 @@
 # PadWatch
 
-PadWatch is an unofficial tvOS 17+ app for watching a launch countdown and direct HLS video on Apple TV. The interface is a dark 10-foot layout: a large `T-` / `LIVE` / `T+` countdown, a `GO` / `HOLD` / `SCRUBBED` status pill, a default-focused **Watch Live** button, a horizontal Streams shelf, and a four-tile Starbase conditions strip.
+PadWatch is an unofficial tvOS 17+ app for watching a launch countdown and direct HLS video on Apple TV. The interface is a dark 10-foot layout: a large `T-` / `LIVE` / `T+` countdown, a `GO` / `HOLD` / `SCRUBBED` status pill, a default-focused **Watch Live** button, a horizontal Streams shelf, a four-tile Starbase conditions strip, and up to two Upcoming schedule cards below the fold.
 
 Playback stays inside the app. There is no web view, no YouTube handoff, and no scraping of social posts. Streams play only when a direct `https` HLS URL is configured, or when an optional X API bearer token resolves a media key that you configured.
 
@@ -32,7 +32,7 @@ Packages/PadWatchCore/      Swift package, macOS 14 and tvOS 17
 
 The player is a full-screen `AVPlayerViewController` with system controls hidden. Active playback sets `isIdleTimerDisabled`; playback ending, a stall timeout, and leaving the player clear it. The Siri Remote Play/Pause button toggles playback. The gesture hint fades after about 5 seconds. Swipe up opens a low horizontal stream shelf, swipe down opens the Starbase HUD (it hides after 10 seconds), and the HUD can pin a mini HUD. Menu closes an overlay first, then leaves the player, then leaves Home for the Apple TV home screen. Home restores focus to the Watch Live button or the stream card that opened the player. A dropped, stalled (15 seconds waiting), or not-yet-live stream shows a focused fallback slate with the countdown and **Switch to Backup**.
 
-Home content follows the Apple TV safe area and `HomeLayoutMetrics`, which scale the 90 pt / 60 pt overscan, type, buttons, and the Starbase Conditions grid from the live viewport. The player is full bleed.
+Home content follows the Apple TV safe area and `HomeLayoutMetrics`, which scale the 90 pt / 60 pt overscan, type, buttons, and the Starbase Conditions grid from the live viewport. The live dashboard stays above the fold at 1080p. When a later launch is on the schedule, Home scrolls vertically to two Upcoming cards. The player is full bleed.
 
 ## Build and test
 

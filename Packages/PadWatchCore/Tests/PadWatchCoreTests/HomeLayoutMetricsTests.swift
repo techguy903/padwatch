@@ -25,11 +25,18 @@ final class HomeLayoutMetricsTests: XCTestCase {
         XCTAssertEqual(metrics.watchLiveMinHeight, 64, accuracy: 0.05)
         XCTAssertEqual(metrics.streamMinWidth, 320, accuracy: 0.05)
         XCTAssertEqual(metrics.streamMinHeight, 72, accuracy: 0.05)
-        XCTAssertEqual(metrics.conditionCardMinHeight, 175, accuracy: 0.05)
+        XCTAssertEqual(metrics.conditionCardMinHeight, 230, accuracy: 0.05)
+        XCTAssertEqual(metrics.conditionCardPadding, 20, accuracy: 0.05)
+        XCTAssertEqual(metrics.tileTitleFontSize, 22, accuracy: 0.05)
+        XCTAssertEqual(metrics.tileValueFontSize, 32, accuracy: 0.05)
+        XCTAssertEqual(metrics.tileLineFontSize, 24, accuracy: 0.05)
+        XCTAssertEqual(metrics.tileFreshnessFontSize, 19, accuracy: 0.05)
         XCTAssertEqual(metrics.conditionColumnCount, 4)
         XCTAssertEqual(metrics.upcomingColumnCount, 2)
+        XCTAssertEqual(metrics.upcomingCardMinHeight, 172, accuracy: 0.05)
         XCTAssertTrue(metrics.fitsCurrentHomeWithoutScrolling)
         XCTAssertFalse(metrics.prefersVerticalScrolling)
+        XCTAssertLessThanOrEqual(metrics.estimatedCurrentHomeHeight, 1080)
     }
 
     func test4KLogicalCanvasMatching1080pPointsKeepsTheSameHomeMetrics() {
@@ -62,7 +69,8 @@ final class HomeLayoutMetricsTests: XCTestCase {
         XCTAssertEqual(metrics.countdownFontSize, 100, accuracy: 0.05)
         XCTAssertEqual(metrics.watchLiveMinWidth, 840, accuracy: 0.05)
         XCTAssertEqual(metrics.streamMinHeight, 144, accuracy: 0.05)
-        XCTAssertEqual(metrics.conditionCardMinHeight, 350, accuracy: 0.05)
+        XCTAssertEqual(metrics.conditionCardMinHeight, 460, accuracy: 0.05)
+        XCTAssertEqual(metrics.tileValueFontSize, 64, accuracy: 0.05)
         XCTAssertEqual(metrics.conditionColumnCount, 4)
         XCTAssertEqual(metrics.upcomingColumnCount, 2)
         XCTAssertGreaterThan(metrics.contentWidth, 3000)
@@ -83,7 +91,7 @@ final class HomeLayoutMetricsTests: XCTestCase {
         XCTAssertLessThan(metrics.countdownFontSize, 50)
         XCTAssertGreaterThan(metrics.countdownFontSize, 30)
         XCTAssertLessThan(metrics.watchLiveMinWidth, 420)
-        XCTAssertLessThan(metrics.conditionCardMinHeight, 175)
+        XCTAssertLessThan(metrics.conditionCardMinHeight, 230)
         XCTAssertGreaterThanOrEqual(metrics.horizontalMargin, 60)
         XCTAssertGreaterThanOrEqual(metrics.verticalMargin, 40)
         XCTAssertGreaterThan(metrics.contentWidth, 0)
@@ -171,7 +179,8 @@ final class HomeLayoutMetricsTests: XCTestCase {
     func testUpcomingScheduleSlotReservesTwoCardsOnWideCanvases() {
         let hd = HomeLayoutMetrics.reference1080p
         XCTAssertEqual(hd.upcomingColumnCount, 2)
-        XCTAssertGreaterThan(hd.upcomingCardMinHeight, 100)
+        XCTAssertGreaterThanOrEqual(hd.upcomingCardMinHeight, 165)
+        XCTAssertLessThanOrEqual(hd.upcomingCardMinHeight, 180)
         XCTAssertGreaterThan(hd.upcomingSectionReservedHeight, hd.upcomingCardMinHeight)
         XCTAssertGreaterThan(hd.upcomingAdaptiveMinimum, hd.conditionAdaptiveMinimum)
 
@@ -182,6 +191,24 @@ final class HomeLayoutMetricsTests: XCTestCase {
         )
         XCTAssertEqual(stacked.upcomingColumnCount, 1)
         XCTAssertGreaterThan(stacked.upcomingSectionReservedHeight, stacked.upcomingCardMinHeight * 1.8)
+    }
+
+    func testUpcomingLaunchesEnableVerticalScrollingWithoutPushingTheDashboardBelowTheFold() {
+        let metrics = HomeLayoutMetrics.make(
+            screenWidth: 1920,
+            screenHeight: 1080,
+            safeAreaTop: 60,
+            safeAreaLeading: 90,
+            safeAreaBottom: 60,
+            safeAreaTrailing: 90,
+            upcomingLaunchCount: 2
+        )
+
+        XCTAssertTrue(metrics.fitsCurrentHomeWithoutScrolling)
+        XCTAssertTrue(metrics.prefersVerticalScrolling)
+        XCTAssertEqual(metrics.upcomingLaunchCount, 2)
+        XCTAssertEqual(metrics.upcomingColumnCount, 2)
+        XCTAssertLessThanOrEqual(metrics.estimatedCurrentHomeHeight, 1080)
     }
 
     func testZeroAndNegativeInputsStayPositive() {

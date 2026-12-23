@@ -8,7 +8,8 @@ extension HomeLayoutMetrics {
     static func make(
         geometry: GeometryProxy,
         horizontalSizeClass: UserInterfaceSizeClass?,
-        verticalSizeClass: UserInterfaceSizeClass?
+        verticalSizeClass: UserInterfaceSizeClass?,
+        upcomingLaunchCount: Int = 0
     ) -> HomeLayoutMetrics {
         let insets = geometry.safeAreaInsets
         let screenWidth = Double(geometry.size.width + insets.leading + insets.trailing)
@@ -21,7 +22,8 @@ extension HomeLayoutMetrics {
             safeAreaBottom: Double(insets.bottom),
             safeAreaTrailing: Double(insets.trailing),
             horizontalSizeClassIsCompact: horizontalSizeClass == .compact,
-            verticalSizeClassIsCompact: verticalSizeClass == .compact
+            verticalSizeClassIsCompact: verticalSizeClass == .compact,
+            upcomingLaunchCount: upcomingLaunchCount
         )
     }
 

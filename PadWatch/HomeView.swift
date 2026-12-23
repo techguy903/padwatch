@@ -5,6 +5,7 @@ enum HomeFocus: Hashable {
     case watchLive
     case settings
     case stream(String)
+    case upcoming(String)
 }
 
 struct HomeView: View {
@@ -29,10 +30,11 @@ struct HomeView: View {
     @ScaledMetric(relativeTo: .title2) private var sectionMetric: CGFloat = 29
     @ScaledMetric(relativeTo: .title3) private var streamTitleMetric: CGFloat = 28
     @ScaledMetric(relativeTo: .caption2) private var streamBadgeMetric: CGFloat = 12
-    @ScaledMetric(relativeTo: .caption) private var tileTitleMetric: CGFloat = 16
-    @ScaledMetric(relativeTo: .title3) private var tileValueMetric: CGFloat = 23
-    @ScaledMetric(relativeTo: .footnote) private var tileLineMetric: CGFloat = 18
-    @ScaledMetric(relativeTo: .caption) private var tileFreshnessMetric: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption) private var tileTitleMetric: CGFloat = 22
+    @ScaledMetric(relativeTo: .title3) private var tileValueMetric: CGFloat = 32
+    @ScaledMetric(relativeTo: .footnote) private var tileLineMetric: CGFloat = 24
+    @ScaledMetric(relativeTo: .caption) private var tileFreshnessMetric: CGFloat = 19
+    @ScaledMetric(relativeTo: .title3) private var upcomingNameMetric: CGFloat = 28
 
     var body: some View {
         NavigationStack {
@@ -41,12 +43,14 @@ struct HomeView: View {
                 HorizonGlow()
                     .ignoresSafeArea()
                 GeometryReader { geo in
+                    let upcoming = upcomingLaunches
                     let metrics = HomeLayoutMetrics.make(
                         geometry: geo,
                         horizontalSizeClass: horizontalSizeClass,
-                        verticalSizeClass: verticalSizeClass
+                        verticalSizeClass: verticalSizeClass,
+                        upcomingLaunchCount: upcoming.count
                     )
-                    homeCanvas(metrics)
+                    homeCanvas(metrics, upcoming: upcoming)
                 }
             }
             .navigationDestination(isPresented: $showSettings) {
@@ -66,28 +70,38 @@ struct HomeView: View {
         .defaultFocus($focus, playerOrigin)
     }
 
+    private var upcomingLaunches: [Launch] {
+        UpcomingSelection.followOnLaunches(
+            in: model.launches,
+            excluding: model.hero,
+            now: Date()
+        )
+    }
+
     @ViewBuilder
-    private func homeCanvas(_ metrics: HomeLayoutMetrics) -> some View {
-        let content = homeStack(metrics)
+    private func homeCanvas(_ metrics: HomeLayoutMetrics, upcoming: [Launch]) -> some View {
+        let padded = homeStack(metrics, upcoming: upcoming)
             .padding(.leading, metrics.contentLeadingInset)
             .padding(.trailing, metrics.contentTrailingInset)
             .padding(.top, metrics.contentTopInset)
             .padding(.bottom, metrics.contentBottomInset)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .environment(\.homeLayout, metrics)
             .focusScope(homeFocusNamespace)
             .foregroundStyle(Theme.primaryText)
 
         if metrics.prefersVerticalScrolling {
             ScrollView(.vertical, showsIndicators: false) {
-                content
+                padded
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
             }
+            .scrollClipDisabled()
         } else {
-            content
+            padded
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
-    private func homeStack(_ metrics: HomeLayoutMetrics) -> some View {
+    private func homeStack(_ metrics: HomeLayoutMetrics, upcoming: [Launch]) -> some View {
         VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
             header(metrics)
             heroBlock(metrics)
@@ -97,7 +111,13 @@ struct HomeView: View {
                 .focusSection()
             conditionsStrip(metrics)
                 .focusSection()
-            Spacer(minLength: 0)
+            if !upcoming.isEmpty {
+                upcomingGrid(metrics, launches: upcoming)
+                    .focusSection()
+            }
+            if !metrics.prefersVerticalScrolling {
+                Spacer(minLength: 0)
+            }
         }
     }
 
@@ -169,6 +189,18 @@ struct HomeView: View {
             beachLines: beachLines,
             visibilityLines: visibilityLines,
             tileFallback: tileFallback
+        )
+    }
+
+    private func upcomingGrid(_ metrics: HomeLayoutMetrics, launches: [Launch]) -> some View {
+        HomeUpcomingGrid(
+            launches: launches,
+            sectionSize: homeFontSize(sectionMetric, layout: metrics),
+            timingSize: homeFontSize(tileTitleMetric, layout: metrics),
+            nameSize: homeFontSize(upcomingNameMetric, layout: metrics),
+            lineSize: homeFontSize(tileLineMetric, layout: metrics),
+            statusSize: homeFontSize(tileTitleMetric, layout: metrics),
+            focus: $focus
         )
     }
 
@@ -375,6 +407,7 @@ private struct HomeStreamsShelf: View {
                 .padding(.vertical, layout.streamFocusPadding)
                 .padding(.horizontal, layout.streamFocusPadding * 0.85)
             }
+            .scrollClipDisabled()
         }
     }
 }
@@ -458,17 +491,19 @@ private struct HomeConditionsGrid: View {
 struct StatusPill: View {
     var status: LaunchStatus
     var fontSize: CGFloat = 26
+    var compact: Bool = false
+    var accessibilityIdentifier: String = "home.statusPill"
 
     var body: some View {
         Text(status.pillText)
             .font(.system(size: fontSize, weight: .heavy))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 8)
+            .padding(.horizontal, compact ? 12 : 18)
+            .padding(.vertical, compact ? 5 : 8)
             .foregroundStyle(StatusStyle.color(for: status))
             .liquidGlassCapsule(tint: StatusStyle.color(for: status))
-            .accessibilityIdentifier("home.statusPill")
+            .accessibilityIdentifier(accessibilityIdentifier)
             .accessibilityLabel(status.pillText)
     }
 }
@@ -532,14 +567,14 @@ struct ConditionTile: View {
     var lines: [String]
     var snapshot: Date?
     var state: FeedLoadState
-    var titleSize: CGFloat = 16
-    var valueSize: CGFloat = 23
-    var lineSize: CGFloat = 18
-    var freshnessSize: CGFloat = 15
+    var titleSize: CGFloat = 22
+    var valueSize: CGFloat = 32
+    var lineSize: CGFloat = 24
+    var freshnessSize: CGFloat = 19
     @Environment(\.homeLayout) private var layout
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title.uppercased())
                 .font(.system(size: titleSize, weight: .bold))
                 .foregroundStyle(Theme.accent)
@@ -550,7 +585,7 @@ struct ConditionTile: View {
                 .font(.system(size: valueSize, weight: .semibold))
                 .foregroundStyle(Theme.primaryText)
                 .lineLimit(2)
-                .minimumScaleFactor(0.65)
+                .minimumScaleFactor(0.72)
                 .allowsTightening(true)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -559,7 +594,7 @@ struct ConditionTile: View {
                     .font(.system(size: lineSize))
                     .foregroundStyle(Theme.muted)
                     .lineLimit(3)
-                    .minimumScaleFactor(0.65)
+                    .minimumScaleFactor(0.72)
                     .allowsTightening(true)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -568,7 +603,7 @@ struct ConditionTile: View {
                 .font(.system(size: freshnessSize))
                 .foregroundStyle(state == .staleFallback ? Theme.hold : Theme.quiet)
                 .lineLimit(2)
-                .minimumScaleFactor(0.65)
+                .minimumScaleFactor(0.72)
                 .allowsTightening(true)
                 .accessibilityIdentifier("\(identifier).updated")
         }
@@ -583,5 +618,111 @@ struct ConditionTile: View {
         let label = Freshness.label(lastUpdated: snapshot, now: Date(), timeZone: .autoupdatingCurrent)
         if state == .staleFallback { return "\(label) · cached" }
         return label
+    }
+}
+
+private struct HomeUpcomingGrid: View {
+    var launches: [Launch]
+    var sectionSize: CGFloat
+    var timingSize: CGFloat
+    var nameSize: CGFloat
+    var lineSize: CGFloat
+    var statusSize: CGFloat
+    var focus: FocusState<HomeFocus?>.Binding
+    @Environment(\.homeLayout) private var layout
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: layout.headerStackSpacing * 2) {
+            Text("Upcoming")
+                .font(.system(size: sectionSize, weight: .semibold))
+                .foregroundStyle(Theme.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .accessibilityIdentifier("home.upcoming")
+            LazyVGrid(columns: layout.upcomingGridItems, alignment: .leading, spacing: layout.upcomingGridSpacing) {
+                ForEach(launches) { launch in
+                    Button(action: {}) {
+                        UpcomingLaunchCard(
+                            launch: launch,
+                            timingSize: timingSize,
+                            nameSize: nameSize,
+                            lineSize: lineSize,
+                            statusSize: statusSize
+                        )
+                    }
+                    .liquidGlassCardButton(cornerRadius: CGFloat(layout.conditionCardCornerRadius))
+                    .focused(focus, equals: .upcoming(launch.id))
+                    .accessibilityIdentifier("home.upcoming.\(launch.id)")
+                    .accessibilityLabel(upcomingAccessibilityLabel(launch))
+                }
+            }
+        }
+        .padding(.bottom, layout.streamFocusPadding)
+    }
+
+    private func upcomingAccessibilityLabel(_ launch: Launch) -> String {
+        let timing = UpcomingLaunchFormatting.timingTag(
+            net: launch.net,
+            now: Date(),
+            timeZone: .autoupdatingCurrent
+        )
+        let net = UpcomingLaunchFormatting.netLine(launch: launch, timeZone: .autoupdatingCurrent)
+        return "\(timing), \(launch.name), \(launch.status.pillText), \(net)"
+    }
+}
+
+private struct UpcomingLaunchCard: View {
+    var launch: Launch
+    var timingSize: CGFloat
+    var nameSize: CGFloat
+    var lineSize: CGFloat
+    var statusSize: CGFloat
+    @Environment(\.homeLayout) private var layout
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                Text(timingTag)
+                    .font(.system(size: timingSize, weight: .bold))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .allowsTightening(true)
+                Spacer(minLength: 8)
+                StatusPill(
+                    status: launch.status,
+                    fontSize: statusSize,
+                    compact: true,
+                    accessibilityIdentifier: "home.upcoming.\(launch.id).status"
+                )
+            }
+            Text(launch.name)
+                .font(.system(size: nameSize, weight: .semibold))
+                .foregroundStyle(Theme.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .allowsTightening(true)
+            Text(netLine)
+                .font(.system(size: lineSize))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .allowsTightening(true)
+        }
+        .padding(layout.conditionCardPadding)
+        .frame(maxWidth: .infinity, minHeight: layout.upcomingCardMinHeight, alignment: .topLeading)
+        .liquidGlassCard(cornerRadius: layout.conditionCardCornerRadius)
+    }
+
+    private var timingTag: String {
+        UpcomingLaunchFormatting.timingTag(
+            net: launch.net,
+            now: Date(),
+            timeZone: .autoupdatingCurrent
+        )
+    }
+
+    private var netLine: String {
+        UpcomingLaunchFormatting.netLine(launch: launch, timeZone: .autoupdatingCurrent)
     }
 }

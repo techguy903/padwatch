@@ -98,8 +98,32 @@ final class AppModel: ObservableObject {
             windowEnd: net.addingTimeInterval(60 * 60),
             status: .go
         )
+        let followOn = Launch(
+            id: "fixture-upcoming-1",
+            name: "Starlink Group 12-8",
+            provider: "SpaceX",
+            vehicle: "Falcon 9",
+            mission: "Starlink",
+            orbit: "LEO",
+            pad: "SLC-40",
+            location: "Cape Canaveral, FL",
+            net: now.addingTimeInterval(3 * 24 * 60 * 60 + 14 * 60 * 60),
+            status: .go
+        )
+        let later = Launch(
+            id: "fixture-upcoming-2",
+            name: "Crew Flight",
+            provider: "SpaceX",
+            vehicle: "Falcon 9",
+            mission: "Crew",
+            orbit: "LEO",
+            pad: "LC-39A",
+            location: "Kennedy Space Center, FL",
+            net: now.addingTimeInterval(12 * 24 * 60 * 60),
+            status: .tbd
+        )
         let model = AppModel(backend: nil, clock: { Date() }, fixture: true)
-        model.launches = [launch]
+        model.launches = [launch, followOn, later]
         model.hero = launch
         model.scheduleState = .fresh
         model.conditions = StarbaseConditions(
