@@ -56,6 +56,7 @@ struct SettingsView: View {
                             .accessibilityIdentifier("settings.removeToken")
                             .focused($focused, equals: .remove)
                         }
+                        .padding(.vertical, 8)
                     }
                     .padding(22)
                     .liquidGlassCard()
@@ -76,6 +77,7 @@ struct SettingsView: View {
                         .liquidGlassProminentButton()
                         .focused($focused, equals: .saveCatalog)
                         .accessibilityIdentifier("settings.saveCatalog")
+                        .padding(.vertical, 8)
                     }
                     .padding(22)
                     .liquidGlassCard()

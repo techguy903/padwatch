@@ -174,7 +174,8 @@ struct PlayerView: View {
                             .accessibilityIdentifier("player.stream.\(stream.id)")
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 14)
+                    .padding(.horizontal, 12)
                 }
             }
             .padding(.horizontal, 28)
