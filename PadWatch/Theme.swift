@@ -295,4 +295,52 @@ extension View {
     func liquidGlassSecondaryButton() -> some View {
         buttonStyle(PadWatchButtonStyle(variant: .secondary))
     }
+
+    func liquidGlassCardButton(cornerRadius: CGFloat = 22) -> some View {
+        buttonStyle(PadWatchCardButtonStyle(cornerRadius: cornerRadius))
+    }
+}
+
+/// Focus chrome for large Home cards. Keeps the Liquid Glass fill and type
+/// intact, then draws the same 3pt light border and X Blue glow as the buttons.
+struct PadWatchCardButtonStyle: ButtonStyle {
+    var cornerRadius: CGFloat = 22
+
+    func makeBody(configuration: Configuration) -> some View {
+        PadWatchCardButtonChrome(configuration: configuration, cornerRadius: cornerRadius)
+    }
+}
+
+private struct PadWatchCardButtonChrome: View {
+    let configuration: ButtonStyle.Configuration
+    var cornerRadius: CGFloat
+    @Environment(\.isFocused) private var isFocused
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    }
+
+    private var scale: CGFloat {
+        if configuration.isPressed { return 0.97 }
+        return isFocused ? 1.04 : 1.0
+    }
+
+    var body: some View {
+        configuration.label
+            .overlay {
+                shape.strokeBorder(
+                    isFocused ? Theme.primaryText : Color.clear,
+                    lineWidth: isFocused ? 3 : 0
+                )
+            }
+            .contentShape(shape)
+            .shadow(
+                color: isFocused ? Theme.accent.opacity(0.65) : .clear,
+                radius: isFocused ? 16 : 0,
+                y: isFocused ? 4 : 0
+            )
+            .scaleEffect(scale)
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+    }
 }
