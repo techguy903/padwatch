@@ -36,7 +36,7 @@ Home content follows the Apple TV safe area and `HomeLayoutMetrics`, which scale
 
 ## Build and test
 
-The Xcode project is generated from `project.yml` with XcodeGen and checked in, so `xcodebuild` does not need a generate step. Signing is off for the simulator.
+The Xcode project is generated from `project.yml` with XcodeGen and checked in, so `xcodebuild` does not need a generate step. The project uses Xcode automatic signing and leaves the development team unset. Simulator command-line builds pass `CODE_SIGNING_ALLOWED=NO`.
 
 ```sh
 python3 scripts/sync_nasa_plus_catalog.py
@@ -80,13 +80,13 @@ Build version 27B52
 
 ## Installing on Apple TV
 
-The checked-in project leaves code signing off so the simulator command above stays an unsigned build. An install on a real Apple TV turns signing on for that run and selects a team. Copy [docs/ExportOptions.plist.template](docs/ExportOptions.plist.template) and replace `YOUR_APPLE_TEAM_ID` before an App Store Connect export. The template sets `method` to `app-store-connect` and `signingStyle` to `automatic`.
+The checked-in project uses Xcode automatic signing and does not set a development team, so each developer selects their own team in Xcode. Copy [docs/ExportOptions.plist.template](docs/ExportOptions.plist.template) and replace `YOUR_APPLE_TEAM_ID` before an App Store Connect export. The template sets `method` to `app-store-connect` and `signingStyle` to `automatic`.
 
 ### TestFlight
 
 TestFlight needs a paid Apple Developer Program membership. The membership shows the Team ID.
 
-1. Select the PadWatch target, choose that team, and allow automatic signing for the device archive. Leave the committed `CODE_SIGNING_ALLOWED = NO` in place for simulator builds; override it on the signed archive.
+1. Select the PadWatch target, choose that team, and allow automatic signing for the device archive.
 2. Archive for Any Apple TV Device (`generic/platform=tvOS`) with Product → Archive.
 3. Distribute App → App Store Connect. The command-line equivalent, after the Team ID is filled in:
 
@@ -107,7 +107,7 @@ Xcode can sign PadWatch with the Personal Team from a free Apple ID and copy it 
 
 1. On the Apple TV, open Settings → Remotes and Devices → Remote App and Devices and leave that screen up.
 2. On the Mac, open Xcode → Window → Devices and Simulators, select the Apple TV, and enter the pairing code shown on the TV.
-3. Select the PadWatch scheme and the paired Apple TV as the run destination. Set the signing team to your Personal Team and allow signing for this run.
+3. Select the PadWatch scheme and the paired Apple TV as the run destination. Set the signing team to your Personal Team.
 4. Product → Run. Xcode installs PadWatch over Wi-Fi.
 
 ## App Store review notes
