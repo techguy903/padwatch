@@ -31,6 +31,7 @@ Locked checks before a TestFlight or App Store submission. A row is done only wh
 - [ ] Forcing one feed to fail leaves the other three on screen with their previous values.
 - [ ] A stale tile is labeled as cached and does not blank a fresh sibling.
 - [ ] Pulling the app forward again refreshes each feed on its own TTL. A failed refresh keeps the last good payload and its original timestamp.
+- [ ] Leaving PadWatch on Home for more than 5 minutes updates Starbase Conditions and the launch schedule (including a NET slip) without relaunching. A quick trip to the Apple TV home screen does not stack extra refreshes.
 
 ## Siri Remote focus and Menu stack
 
