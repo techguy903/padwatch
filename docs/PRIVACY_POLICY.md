@@ -10,15 +10,15 @@ PadWatch includes no analytics, no tracking, and no advertising. It does not req
 
 ## Optional X API bearer token
 
-If you type a bearer token in Settings, PadWatch stores it only in this Apple TV's Keychain. The item is limited to this device and is available after the first unlock. The token is not written into logs and is not copied back into the text field.
+PadWatch can use an optional X API bearer token already stored in this Apple TV's Keychain. The item is limited to this device and is available after the first unlock. The token is not written into logs.
 
-PadWatch sends that token only as an `Authorization: Bearer` header to `https://api.x.com`, and only to resolve a broadcast media key you configured or an X broadcast id discovered from public launch webcast metadata (`/1.1/live_video_stream/status/{mediaKey}.json`). The token is not added to the video URL that comes back. If no token is saved, that request is never made. Remove Token deletes the Keychain item. Deleting the app deletes it as well.
+PadWatch sends that token only as an `Authorization: Bearer` header to `https://api.x.com`, and only to resolve a broadcast media key or an X broadcast id discovered from public launch webcast metadata (`/1.1/live_video_stream/status/{mediaKey}.json`). The token is not added to the video URL that comes back. If no token is saved, that request is never made. Deleting the app deletes the Keychain item as well.
 
 The bundled NASA+ stream and the rest of the app work without a token.
 
 ## Optional stream catalog URL
 
-If you enter an https URL in Settings, PadWatch stores that address on this Apple TV and downloads the JSON there to replace the built-in stream list. The address is not sent to any other server.
+If an https catalog address is already stored on this Apple TV, PadWatch downloads the JSON there to replace the built-in stream list. The address is not sent to any other server.
 
 ## Public data the app requests
 

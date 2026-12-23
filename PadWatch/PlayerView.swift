@@ -294,7 +294,7 @@ struct PlayerView: View {
                 .font(.headline)
                 .foregroundStyle(Theme.primaryText)
                 .lineLimit(3)
-            Text(Freshness.label(lastUpdated: snapshot.lastUpdated, now: Date(), timeZone: StarbaseSite.timeZone))
+            Text(Freshness.label(lastUpdated: snapshot.lastUpdated, now: Date(), timeZone: .autoupdatingCurrent))
                 .font(.caption)
                 .foregroundStyle(Theme.quiet)
         }

@@ -101,6 +101,10 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertTrue(disclaimer.waitForExistence(timeout: 5))
         XCTAssertTrue(disclaimer.label.contains("Unofficial"))
         XCTAssertTrue(disclaimer.label.contains("not affiliated"))
-        XCTAssertTrue(app.secureTextFields["settings.tokenField"].exists || app.textFields["settings.tokenField"].exists)
+        XCTAssertTrue(app.staticTexts["settings.aboutSummary"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.secureTextFields["settings.tokenField"].exists)
+        XCTAssertFalse(app.textFields["settings.catalogField"].exists)
+        XCTAssertFalse(app.staticTexts["X API bearer token"].exists)
+        XCTAssertFalse(app.staticTexts["Stream catalog URL"].exists)
     }
 }

@@ -368,7 +368,7 @@ struct ConditionTile: View {
     }
 
     private var freshness: String {
-        let label = Freshness.label(lastUpdated: snapshot, now: Date(), timeZone: StarbaseSite.timeZone)
+        let label = Freshness.label(lastUpdated: snapshot, now: Date(), timeZone: .autoupdatingCurrent)
         if state == .staleFallback { return "\(label) · cached" }
         return label
     }
