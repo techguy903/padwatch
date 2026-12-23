@@ -1,0 +1,200 @@
+import XCTest
+@testable import PadWatchCore
+
+final class HomeLayoutMetricsTests: XCTestCase {
+    func test1080pMatchesTheFixedPointPolishPass() {
+        let metrics = HomeLayoutMetrics.make(
+            screenWidth: 1920,
+            screenHeight: 1080,
+            safeAreaTop: 60,
+            safeAreaLeading: 90,
+            safeAreaBottom: 60,
+            safeAreaTrailing: 90
+        )
+
+        XCTAssertEqual(metrics.scale, 1.0, accuracy: 0.001)
+        XCTAssertEqual(metrics.horizontalMargin, 90, accuracy: 0.001)
+        XCTAssertEqual(metrics.verticalMargin, 60, accuracy: 0.001)
+        XCTAssertEqual(metrics.contentLeadingInset, 0, accuracy: 0.001)
+        XCTAssertEqual(metrics.contentTopInset, 0, accuracy: 0.001)
+        XCTAssertEqual(metrics.contentWidth, 1740, accuracy: 0.001)
+        XCTAssertEqual(metrics.countdownFontSize, 50, accuracy: 0.05)
+        XCTAssertEqual(metrics.brandFontSize, 36, accuracy: 0.05)
+        XCTAssertEqual(metrics.launchNameFontSize, 32, accuracy: 0.05)
+        XCTAssertEqual(metrics.watchLiveMinWidth, 420, accuracy: 0.05)
+        XCTAssertEqual(metrics.watchLiveMinHeight, 64, accuracy: 0.05)
+        XCTAssertEqual(metrics.streamMinWidth, 320, accuracy: 0.05)
+        XCTAssertEqual(metrics.streamMinHeight, 72, accuracy: 0.05)
+        XCTAssertEqual(metrics.conditionCardMinHeight, 175, accuracy: 0.05)
+        XCTAssertEqual(metrics.conditionColumnCount, 4)
+        XCTAssertEqual(metrics.upcomingColumnCount, 2)
+        XCTAssertTrue(metrics.fitsCurrentHomeWithoutScrolling)
+        XCTAssertFalse(metrics.prefersVerticalScrolling)
+    }
+
+    func test4KLogicalCanvasMatching1080pPointsKeepsTheSameHomeMetrics() {
+        // tvOS commonly reports a 1920×1080 point canvas even when the panel is 4K.
+        let hd = HomeLayoutMetrics.reference1080p
+        let fourKPoints = HomeLayoutMetrics.make(
+            screenWidth: 1920,
+            screenHeight: 1080,
+            safeAreaTop: 60,
+            safeAreaLeading: 90,
+            safeAreaBottom: 60,
+            safeAreaTrailing: 90
+        )
+        XCTAssertEqual(hd, fourKPoints)
+    }
+
+    func test4KNativePointCanvasScalesTypeSpacingAndCards() {
+        let metrics = HomeLayoutMetrics.make(
+            screenWidth: 3840,
+            screenHeight: 2160,
+            safeAreaTop: 120,
+            safeAreaLeading: 180,
+            safeAreaBottom: 120,
+            safeAreaTrailing: 180
+        )
+
+        XCTAssertEqual(metrics.scale, 2.0, accuracy: 0.001)
+        XCTAssertEqual(metrics.horizontalMargin, 180, accuracy: 0.001)
+        XCTAssertEqual(metrics.verticalMargin, 120, accuracy: 0.001)
+        XCTAssertEqual(metrics.countdownFontSize, 100, accuracy: 0.05)
+        XCTAssertEqual(metrics.watchLiveMinWidth, 840, accuracy: 0.05)
+        XCTAssertEqual(metrics.streamMinHeight, 144, accuracy: 0.05)
+        XCTAssertEqual(metrics.conditionCardMinHeight, 350, accuracy: 0.05)
+        XCTAssertEqual(metrics.conditionColumnCount, 4)
+        XCTAssertEqual(metrics.upcomingColumnCount, 2)
+        XCTAssertGreaterThan(metrics.contentWidth, 3000)
+        XCTAssertTrue(metrics.fitsCurrentHomeWithoutScrolling)
+    }
+
+    func testCompact720pEquivalentShrinksTypeAndKeepsContentInsideTheViewport() {
+        let metrics = HomeLayoutMetrics.make(
+            screenWidth: 1280,
+            screenHeight: 720,
+            safeAreaTop: 40,
+            safeAreaLeading: 60,
+            safeAreaBottom: 40,
+            safeAreaTrailing: 60
+        )
+
+        XCTAssertEqual(metrics.scale, 1280.0 / 1920.0, accuracy: 0.001)
+        XCTAssertLessThan(metrics.countdownFontSize, 50)
+        XCTAssertGreaterThan(metrics.countdownFontSize, 30)
+        XCTAssertLessThan(metrics.watchLiveMinWidth, 420)
+        XCTAssertLessThan(metrics.conditionCardMinHeight, 175)
+        XCTAssertGreaterThanOrEqual(metrics.horizontalMargin, 60)
+        XCTAssertGreaterThanOrEqual(metrics.verticalMargin, 40)
+        XCTAssertGreaterThan(metrics.contentWidth, 0)
+        XCTAssertGreaterThan(metrics.contentHeight, 0)
+        XCTAssertTrue((1...4).contains(metrics.conditionColumnCount))
+        XCTAssertTrue((1...2).contains(metrics.upcomingColumnCount))
+        XCTAssertTrue(metrics.fitsCurrentHomeWithoutScrolling)
+    }
+
+    func testMissingSafeAreaStillAppliesScaledOverscanInsets() {
+        let metrics = HomeLayoutMetrics.make(screenWidth: 1920, screenHeight: 1080)
+
+        XCTAssertEqual(metrics.horizontalMargin, 90, accuracy: 0.001)
+        XCTAssertEqual(metrics.verticalMargin, 60, accuracy: 0.001)
+        XCTAssertEqual(metrics.contentLeadingInset, 90, accuracy: 0.001)
+        XCTAssertEqual(metrics.contentTrailingInset, 90, accuracy: 0.001)
+        XCTAssertEqual(metrics.contentTopInset, 60, accuracy: 0.001)
+        XCTAssertEqual(metrics.contentBottomInset, 60, accuracy: 0.001)
+    }
+
+    func testReportedSafeAreaLargerThanOverscanWins() {
+        let metrics = HomeLayoutMetrics.make(
+            screenWidth: 1920,
+            screenHeight: 1080,
+            safeAreaTop: 80,
+            safeAreaLeading: 110,
+            safeAreaBottom: 80,
+            safeAreaTrailing: 110
+        )
+
+        XCTAssertEqual(metrics.horizontalMargin, 110, accuracy: 0.001)
+        XCTAssertEqual(metrics.verticalMargin, 80, accuracy: 0.001)
+        XCTAssertEqual(metrics.contentLeadingInset, 0, accuracy: 0.001)
+        XCTAssertEqual(metrics.contentWidth, 1700, accuracy: 0.001)
+    }
+
+    func testCompactWidthSizeClassDropsTheConditionGridToTwoColumns() {
+        let metrics = HomeLayoutMetrics.make(
+            screenWidth: 1920,
+            screenHeight: 1080,
+            safeAreaTop: 60,
+            safeAreaLeading: 90,
+            safeAreaBottom: 60,
+            safeAreaTrailing: 90,
+            horizontalSizeClassIsCompact: true
+        )
+
+        XCTAssertEqual(metrics.conditionColumnCount, 2)
+        XCTAssertEqual(metrics.upcomingColumnCount, 1)
+        XCTAssertLessThan(metrics.scale, 1.0)
+    }
+
+    func testNarrowViewportUsesAdaptiveConditionColumns() {
+        let metrics = HomeLayoutMetrics.make(
+            screenWidth: 640,
+            screenHeight: 560,
+            safeAreaTop: 28,
+            safeAreaLeading: 32,
+            safeAreaBottom: 28,
+            safeAreaTrailing: 32
+        )
+
+        XCTAssertLessThan(metrics.conditionColumnCount, 4)
+        XCTAssertGreaterThanOrEqual(metrics.conditionAdaptiveMinimum, 200)
+        XCTAssertEqual(metrics.upcomingColumnCount, 1)
+    }
+
+    func testShortViewportCompressesVerticalSpacingWithoutZeroingType() {
+        let metrics = HomeLayoutMetrics.make(
+            screenWidth: 1920,
+            screenHeight: 820,
+            safeAreaTop: 48,
+            safeAreaLeading: 90,
+            safeAreaBottom: 48,
+            safeAreaTrailing: 90,
+            verticalSizeClassIsCompact: true
+        )
+
+        XCTAssertLessThan(metrics.verticalCompression, 1.0)
+        XCTAssertLessThan(metrics.sectionSpacing, 18)
+        XCTAssertEqual(metrics.countdownFontSize, 50 * metrics.scale, accuracy: 0.15)
+        XCTAssertGreaterThan(metrics.conditionCardMinHeight, 100)
+    }
+
+    func testUpcomingScheduleSlotReservesTwoCardsOnWideCanvases() {
+        let hd = HomeLayoutMetrics.reference1080p
+        XCTAssertEqual(hd.upcomingColumnCount, 2)
+        XCTAssertGreaterThan(hd.upcomingCardMinHeight, 100)
+        XCTAssertGreaterThan(hd.upcomingSectionReservedHeight, hd.upcomingCardMinHeight)
+        XCTAssertGreaterThan(hd.upcomingAdaptiveMinimum, hd.conditionAdaptiveMinimum)
+
+        let stacked = HomeLayoutMetrics.make(
+            screenWidth: 1000,
+            screenHeight: 800,
+            horizontalSizeClassIsCompact: true
+        )
+        XCTAssertEqual(stacked.upcomingColumnCount, 1)
+        XCTAssertGreaterThan(stacked.upcomingSectionReservedHeight, stacked.upcomingCardMinHeight * 1.8)
+    }
+
+    func testZeroAndNegativeInputsStayPositive() {
+        let metrics = HomeLayoutMetrics.make(
+            screenWidth: 0,
+            screenHeight: -10,
+            safeAreaTop: -4,
+            safeAreaLeading: -8
+        )
+        XCTAssertGreaterThan(metrics.screenWidth, 0)
+        XCTAssertGreaterThan(metrics.screenHeight, 0)
+        XCTAssertGreaterThan(metrics.contentWidth, 0)
+        XCTAssertGreaterThan(metrics.countdownFontSize, 0)
+        XCTAssertGreaterThanOrEqual(metrics.safeAreaTop, 0)
+    }
+}

@@ -9,6 +9,8 @@ enum HomeFocus: Hashable {
 
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @FocusState private var focus: HomeFocus?
     @Namespace private var homeFocusNamespace
     @State private var showPlayer = false
@@ -16,28 +18,36 @@ struct HomeView: View {
     /// The Home control that opened the player. Dismissal returns focus here.
     @State private var playerOrigin: HomeFocus = .watchLive
 
+    @ScaledMetric(relativeTo: .title) private var brandMetric: CGFloat = 36
+    @ScaledMetric(relativeTo: .title3) private var locationMetric: CGFloat = 23
+    @ScaledMetric(relativeTo: .largeTitle) private var countdownMetric: CGFloat = 50
+    @ScaledMetric(relativeTo: .title2) private var launchNameMetric: CGFloat = 32
+    @ScaledMetric(relativeTo: .title3) private var netMetric: CGFloat = 23
+    @ScaledMetric(relativeTo: .title3) private var statusMetric: CGFloat = 26
+    @ScaledMetric(relativeTo: .title2) private var watchLiveMetric: CGFloat = 32
+    @ScaledMetric(relativeTo: .title3) private var aboutMetric: CGFloat = 23
+    @ScaledMetric(relativeTo: .title2) private var sectionMetric: CGFloat = 29
+    @ScaledMetric(relativeTo: .title3) private var streamTitleMetric: CGFloat = 28
+    @ScaledMetric(relativeTo: .caption2) private var streamBadgeMetric: CGFloat = 12
+    @ScaledMetric(relativeTo: .caption) private var tileTitleMetric: CGFloat = 16
+    @ScaledMetric(relativeTo: .title3) private var tileValueMetric: CGFloat = 23
+    @ScaledMetric(relativeTo: .footnote) private var tileLineMetric: CGFloat = 18
+    @ScaledMetric(relativeTo: .caption) private var tileFreshnessMetric: CGFloat = 15
+
     var body: some View {
         NavigationStack {
             ZStack(alignment: .topLeading) {
                 Theme.background.ignoresSafeArea()
                 HorizonGlow()
                     .ignoresSafeArea()
-                VStack(alignment: .leading, spacing: 18) {
-                    header
-                    heroBlock
-                    watchButton
-                        .focusSection()
-                    streamsShelf
-                        .focusSection()
-                    conditionsStrip
-                        .focusSection()
-                    Spacer(minLength: 0)
+                GeometryReader { geo in
+                    let metrics = HomeLayoutMetrics.make(
+                        geometry: geo,
+                        horizontalSizeClass: horizontalSizeClass,
+                        verticalSizeClass: verticalSizeClass
+                    )
+                    homeCanvas(metrics)
                 }
-                .padding(.horizontal, TVOverscan.horizontal)
-                .padding(.vertical, TVOverscan.vertical)
-                .ignoresSafeArea()
-                .focusScope(homeFocusNamespace)
-                .foregroundStyle(Theme.primaryText)
             }
             .navigationDestination(isPresented: $showSettings) {
                 SettingsView()
@@ -56,57 +66,60 @@ struct HomeView: View {
         .defaultFocus($focus, playerOrigin)
     }
 
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("PadWatch")
-                    .font(.system(size: 36, weight: .bold))
-                    .foregroundStyle(Theme.primaryText)
-                Text(model.hero?.location ?? "Starbase conditions and direct HLS")
-                    .font(.title3)
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+    @ViewBuilder
+    private func homeCanvas(_ metrics: HomeLayoutMetrics) -> some View {
+        let content = homeStack(metrics)
+            .padding(.leading, metrics.contentLeadingInset)
+            .padding(.trailing, metrics.contentTrailingInset)
+            .padding(.top, metrics.contentTopInset)
+            .padding(.bottom, metrics.contentBottomInset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .environment(\.homeLayout, metrics)
+            .focusScope(homeFocusNamespace)
+            .foregroundStyle(Theme.primaryText)
+
+        if metrics.prefersVerticalScrolling {
+            ScrollView(.vertical, showsIndicators: false) {
+                content
             }
-            Spacer()
+        } else {
+            content
         }
     }
 
-    private var heroBlock: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 22) {
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text(model.countdown.signText)
-                        .font(.system(size: 50, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.accent)
-                    if !model.countdown.digitsText.isEmpty {
-                        Text(model.countdown.digitsText)
-                            .font(.system(size: 50, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.primaryText)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("home.countdown")
-                .accessibilityLabel(model.countdown.heroText)
-
-                StatusPill(status: model.hero?.status ?? .unknown)
-                Spacer()
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(model.hero?.name ?? "No orbital launch in the schedule")
-                    .font(.system(size: 32, weight: .semibold))
-                    .foregroundStyle(Theme.primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Text(netLine)
-                    .font(.title3)
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .accessibilityIdentifier("home.net")
-            }
+    private func homeStack(_ metrics: HomeLayoutMetrics) -> some View {
+        VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
+            header(metrics)
+            heroBlock(metrics)
+            watchButton(metrics)
+                .focusSection()
+            streamsShelf(metrics)
+                .focusSection()
+            conditionsStrip(metrics)
+                .focusSection()
+            Spacer(minLength: 0)
         }
+    }
+
+    private func header(_ metrics: HomeLayoutMetrics) -> some View {
+        HomeHeader(
+            location: model.hero?.location ?? "Starbase conditions and direct HLS",
+            brandSize: homeFontSize(brandMetric, layout: metrics),
+            locationSize: homeFontSize(locationMetric, layout: metrics)
+        )
+    }
+
+    private func heroBlock(_ metrics: HomeLayoutMetrics) -> some View {
+        HomeHeroBlock(
+            countdown: model.countdown,
+            status: model.hero?.status ?? .unknown,
+            launchName: model.hero?.name ?? "No orbital launch in the schedule",
+            netLine: netLine,
+            countdownSize: homeFontSize(countdownMetric, layout: metrics),
+            launchNameSize: homeFontSize(launchNameMetric, layout: metrics),
+            netSize: homeFontSize(netMetric, layout: metrics),
+            statusSize: homeFontSize(statusMetric, layout: metrics)
+        )
     }
 
     private var netLine: String {
@@ -116,106 +129,47 @@ struct HomeView: View {
         return "\(model.countdown.netLocalText)   ·   \(place)"
     }
 
-    private var watchButton: some View {
-        HStack(alignment: .center, spacing: 20) {
-            watchLiveButton
-            Button {
-                showSettings = true
-            } label: {
-                Text("About")
-                    .font(.title3.weight(.semibold))
-                    .frame(minWidth: 220, minHeight: 64)
-            }
-            .liquidGlassSecondaryButton()
-            .focused($focus, equals: .settings)
-            .accessibilityIdentifier("home.settings")
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 8)
+    private func watchButton(_ metrics: HomeLayoutMetrics) -> some View {
+        HomeActionRow(
+            watchLiveSize: homeFontSize(watchLiveMetric, layout: metrics),
+            aboutSize: homeFontSize(aboutMetric, layout: metrics),
+            focus: $focus,
+            onWatchLive: {
+                openPlayer(from: .watchLive)
+                model.watchPreferred()
+            },
+            onAbout: { showSettings = true }
+        )
     }
 
-    private var watchLiveButton: some View {
-        Button {
-            openPlayer(from: .watchLive)
-            model.watchPreferred()
-        } label: {
-            Text("Watch Live")
-                .font(.system(size: 32, weight: .bold))
-                .frame(minWidth: 420, minHeight: 64)
-        }
-        .liquidGlassProminentButton()
-        .focused($focus, equals: .watchLive)
-        .accessibilityIdentifier("home.watchLive")
+    private func streamsShelf(_ metrics: HomeLayoutMetrics) -> some View {
+        HomeStreamsShelf(
+            streams: model.streams,
+            sectionSize: homeFontSize(sectionMetric, layout: metrics),
+            titleSize: homeFontSize(streamTitleMetric, layout: metrics),
+            badgeSize: homeFontSize(streamBadgeMetric, layout: metrics),
+            focus: $focus,
+            onSelect: { stream in
+                openPlayer(from: .stream(stream.id))
+                model.activateStream(stream.id)
+            }
+        )
     }
 
-    private var streamsShelf: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Streams")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Theme.primaryText)
-                .accessibilityIdentifier("home.streams")
-            ScrollView(.horizontal) {
-                HStack(spacing: 20) {
-                    ForEach(model.streams) { stream in
-                        Button {
-                            openPlayer(from: .stream(stream.id))
-                            model.activateStream(stream.id)
-                        } label: {
-                            StreamCard(stream: stream)
-                        }
-                        .liquidGlassProminentButton()
-                        .focused($focus, equals: .stream(stream.id))
-                        .accessibilityIdentifier("home.stream.\(stream.id)")
-                        .accessibilityLabel("\(stream.title), \(stream.badge.rawValue)")
-                    }
-                }
-                .padding(.vertical, 14)
-                .padding(.horizontal, 12)
-            }
-        }
-    }
-
-    private var conditionsStrip: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Starbase Conditions")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Theme.primaryText)
-            HStack(alignment: .top, spacing: 18) {
-                ConditionTile(
-                    identifier: "home.condition.surface",
-                    title: "Surface",
-                    value: model.conditions.surface.value?.temperatureHeadline ?? tileFallback(model.conditions.surface.state),
-                    lines: surfaceLines,
-                    snapshot: model.conditions.surface.lastUpdated,
-                    state: model.conditions.surface.state
-                )
-                ConditionTile(
-                    identifier: "home.condition.winds",
-                    title: "Upper winds",
-                    value: model.conditions.upperWinds.value?.surfaceLine ?? tileFallback(model.conditions.upperWinds.state),
-                    lines: windsLines,
-                    snapshot: model.conditions.upperWinds.lastUpdated,
-                    state: model.conditions.upperWinds.state
-                )
-                ConditionTile(
-                    identifier: "home.condition.beach",
-                    title: "Beach & road",
-                    value: model.conditions.beachAccess.value?.summaryLine ?? tileFallback(model.conditions.beachAccess.state),
-                    lines: beachLines,
-                    snapshot: model.conditions.beachAccess.lastUpdated,
-                    state: model.conditions.beachAccess.state
-                )
-                ConditionTile(
-                    identifier: "home.condition.visibility",
-                    title: "Visibility",
-                    value: model.conditions.surface.value?.visibilityHeadline ?? tileFallback(model.conditions.surface.state),
-                    lines: visibilityLines,
-                    snapshot: model.conditions.surface.lastUpdated,
-                    state: model.conditions.surface.state
-                )
-            }
-        }
-        .accessibilityIdentifier("home.conditions")
+    private func conditionsStrip(_ metrics: HomeLayoutMetrics) -> some View {
+        HomeConditionsGrid(
+            conditions: model.conditions,
+            sectionSize: homeFontSize(sectionMetric, layout: metrics),
+            titleSize: homeFontSize(tileTitleMetric, layout: metrics),
+            valueSize: homeFontSize(tileValueMetric, layout: metrics),
+            lineSize: homeFontSize(tileLineMetric, layout: metrics),
+            freshnessSize: homeFontSize(tileFreshnessMetric, layout: metrics),
+            surfaceLines: surfaceLines,
+            windsLines: windsLines,
+            beachLines: beachLines,
+            visibilityLines: visibilityLines,
+            tileFallback: tileFallback
+        )
     }
 
     private var surfaceLines: [String] {
@@ -265,12 +219,251 @@ struct HomeView: View {
     }
 }
 
+private struct HomeHeader: View {
+    var location: String
+    var brandSize: CGFloat
+    var locationSize: CGFloat
+    @Environment(\.homeLayout) private var layout
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: layout.headerStackSpacing) {
+                Text("PadWatch")
+                    .font(.system(size: brandSize, weight: .bold))
+                    .foregroundStyle(Theme.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .allowsTightening(true)
+                Text(location)
+                    .font(.system(size: locationSize))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .allowsTightening(true)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+        }
+    }
+}
+
+private struct HomeHeroBlock: View {
+    var countdown: CountdownSnapshot
+    var status: LaunchStatus
+    var launchName: String
+    var netLine: String
+    var countdownSize: CGFloat
+    var launchNameSize: CGFloat
+    var netSize: CGFloat
+    var statusSize: CGFloat
+    @Environment(\.homeLayout) private var layout
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: layout.heroStackSpacing) {
+            HStack(alignment: .firstTextBaseline, spacing: layout.actionRowSpacing) {
+                HStack(alignment: .firstTextBaseline, spacing: layout.streamFocusPadding) {
+                    Text(countdown.signText)
+                        .font(.system(size: countdownSize, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if !countdown.digitsText.isEmpty {
+                        Text(countdown.digitsText)
+                            .font(.system(size: countdownSize, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.primaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("home.countdown")
+                .accessibilityLabel(countdown.heroText)
+
+                StatusPill(status: status, fontSize: statusSize)
+                Spacer()
+            }
+            VStack(alignment: .leading, spacing: layout.headerStackSpacing + 2) {
+                Text(launchName)
+                    .font(.system(size: launchNameSize, weight: .semibold))
+                    .foregroundStyle(Theme.primaryText)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.65)
+                    .allowsTightening(true)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(netLine)
+                    .font(.system(size: netSize))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.65)
+                    .allowsTightening(true)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("home.net")
+            }
+        }
+    }
+}
+
+private struct HomeActionRow: View {
+    var watchLiveSize: CGFloat
+    var aboutSize: CGFloat
+    var focus: FocusState<HomeFocus?>.Binding
+    var onWatchLive: () -> Void
+    var onAbout: () -> Void
+    @Environment(\.homeLayout) private var layout
+
+    var body: some View {
+        HStack(alignment: .center, spacing: layout.actionRowSpacing) {
+            Button(action: onWatchLive) {
+                Text("Watch Live")
+                    .font(.system(size: watchLiveSize, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(minWidth: layout.watchLiveMinWidth, minHeight: layout.watchLiveMinHeight)
+            }
+            .liquidGlassProminentButton()
+            .focused(focus, equals: .watchLive)
+            .accessibilityIdentifier("home.watchLive")
+
+            Button(action: onAbout) {
+                Text("About")
+                    .font(.system(size: aboutSize, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(minWidth: layout.aboutMinWidth, minHeight: layout.aboutMinHeight)
+            }
+            .liquidGlassSecondaryButton()
+            .focused(focus, equals: .settings)
+            .accessibilityIdentifier("home.settings")
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, layout.headerStackSpacing * 2)
+    }
+}
+
+private struct HomeStreamsShelf: View {
+    var streams: [StreamSource]
+    var sectionSize: CGFloat
+    var titleSize: CGFloat
+    var badgeSize: CGFloat
+    var focus: FocusState<HomeFocus?>.Binding
+    var onSelect: (StreamSource) -> Void
+    @Environment(\.homeLayout) private var layout
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: layout.headerStackSpacing * 2) {
+            Text("Streams")
+                .font(.system(size: sectionSize, weight: .semibold))
+                .foregroundStyle(Theme.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .accessibilityIdentifier("home.streams")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: layout.streamRowSpacing) {
+                    ForEach(streams) { stream in
+                        Button {
+                            onSelect(stream)
+                        } label: {
+                            StreamCard(stream: stream, titleSize: titleSize, badgeSize: badgeSize)
+                        }
+                        .liquidGlassProminentButton()
+                        .focused(focus, equals: .stream(stream.id))
+                        .accessibilityIdentifier("home.stream.\(stream.id)")
+                        .accessibilityLabel("\(stream.title), \(stream.badge.rawValue)")
+                    }
+                }
+                .padding(.vertical, layout.streamFocusPadding)
+                .padding(.horizontal, layout.streamFocusPadding * 0.85)
+            }
+        }
+    }
+}
+
+private struct HomeConditionsGrid: View {
+    var conditions: StarbaseConditions
+    var sectionSize: CGFloat
+    var titleSize: CGFloat
+    var valueSize: CGFloat
+    var lineSize: CGFloat
+    var freshnessSize: CGFloat
+    var surfaceLines: [String]
+    var windsLines: [String]
+    var beachLines: [String]
+    var visibilityLines: [String]
+    var tileFallback: (FeedLoadState) -> String
+    @Environment(\.homeLayout) private var layout
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: layout.headerStackSpacing * 2) {
+            Text("Starbase Conditions")
+                .font(.system(size: sectionSize, weight: .semibold))
+                .foregroundStyle(Theme.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            LazyVGrid(columns: layout.conditionGridItems, alignment: .leading, spacing: layout.conditionGridSpacing) {
+                ConditionTile(
+                    identifier: "home.condition.surface",
+                    title: "Surface",
+                    value: conditions.surface.value?.temperatureHeadline ?? tileFallback(conditions.surface.state),
+                    lines: surfaceLines,
+                    snapshot: conditions.surface.lastUpdated,
+                    state: conditions.surface.state,
+                    titleSize: titleSize,
+                    valueSize: valueSize,
+                    lineSize: lineSize,
+                    freshnessSize: freshnessSize
+                )
+                ConditionTile(
+                    identifier: "home.condition.winds",
+                    title: "Upper winds",
+                    value: conditions.upperWinds.value?.surfaceLine ?? tileFallback(conditions.upperWinds.state),
+                    lines: windsLines,
+                    snapshot: conditions.upperWinds.lastUpdated,
+                    state: conditions.upperWinds.state,
+                    titleSize: titleSize,
+                    valueSize: valueSize,
+                    lineSize: lineSize,
+                    freshnessSize: freshnessSize
+                )
+                ConditionTile(
+                    identifier: "home.condition.beach",
+                    title: "Beach & road",
+                    value: conditions.beachAccess.value?.summaryLine ?? tileFallback(conditions.beachAccess.state),
+                    lines: beachLines,
+                    snapshot: conditions.beachAccess.lastUpdated,
+                    state: conditions.beachAccess.state,
+                    titleSize: titleSize,
+                    valueSize: valueSize,
+                    lineSize: lineSize,
+                    freshnessSize: freshnessSize
+                )
+                ConditionTile(
+                    identifier: "home.condition.visibility",
+                    title: "Visibility",
+                    value: conditions.surface.value?.visibilityHeadline ?? tileFallback(conditions.surface.state),
+                    lines: visibilityLines,
+                    snapshot: conditions.surface.lastUpdated,
+                    state: conditions.surface.state,
+                    titleSize: titleSize,
+                    valueSize: valueSize,
+                    lineSize: lineSize,
+                    freshnessSize: freshnessSize
+                )
+            }
+        }
+        .accessibilityIdentifier("home.conditions")
+    }
+}
+
 struct StatusPill: View {
     var status: LaunchStatus
+    var fontSize: CGFloat = 26
 
     var body: some View {
         Text(status.pillText)
-            .font(.system(size: 26, weight: .heavy))
+            .font(.system(size: fontSize, weight: .heavy))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 18)
             .padding(.vertical, 8)
             .foregroundStyle(StatusStyle.color(for: status))
@@ -282,7 +475,10 @@ struct StatusPill: View {
 
 struct StreamCard: View {
     var stream: StreamSource
+    var titleSize: CGFloat = 28
+    var badgeSize: CGFloat = 12
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.homeLayout) private var layout
     @State private var pulse = false
 
     private var isLive: Bool { stream.badge == .live }
@@ -290,9 +486,10 @@ struct StreamCard: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(stream.title)
-                .font(.system(size: 28, weight: .bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .font(.system(size: titleSize, weight: .bold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.65)
+                .allowsTightening(true)
             HStack(spacing: 6) {
                 Circle()
                     .fill(isLive ? Theme.liveDot : Color.white.opacity(0.45))
@@ -300,14 +497,16 @@ struct StreamCard: View {
                     .opacity(isLive && pulse && !reduceMotion ? 0.45 : 1)
                     .scaleEffect(isLive && pulse && !reduceMotion ? 0.86 : 1)
                 Text(isLive ? "LIVE" : "STANDBY")
-                    .font(.caption2.weight(.heavy))
+                    .font(.system(size: badgeSize, weight: .heavy))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(Color.black.opacity(0.72), in: Capsule())
         }
-        .frame(minWidth: 320, minHeight: 72)
+        .frame(minWidth: layout.streamMinWidth, minHeight: layout.streamMinHeight)
         .onAppear(perform: updatePulse)
         .onChange(of: stream.badge) { _, _ in
             updatePulse()
@@ -333,36 +532,49 @@ struct ConditionTile: View {
     var lines: [String]
     var snapshot: Date?
     var state: FeedLoadState
+    var titleSize: CGFloat = 16
+    var valueSize: CGFloat = 23
+    var lineSize: CGFloat = 18
+    var freshnessSize: CGFloat = 15
+    @Environment(\.homeLayout) private var layout
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title.uppercased())
-                .font(.caption.weight(.bold))
+                .font(.system(size: titleSize, weight: .bold))
                 .foregroundStyle(Theme.accent)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .allowsTightening(true)
             Text(value)
-                .font(.title3.weight(.semibold))
+                .font(.system(size: valueSize, weight: .semibold))
                 .foregroundStyle(Theme.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .lineLimit(2)
+                .minimumScaleFactor(0.65)
+                .allowsTightening(true)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text(line)
-                    .font(.footnote)
+                    .font(.system(size: lineSize))
                     .foregroundStyle(Theme.muted)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.65)
+                    .allowsTightening(true)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Text(freshness)
-                .font(.caption)
+                .font(.system(size: freshnessSize))
                 .foregroundStyle(state == .staleFallback ? Theme.hold : Theme.quiet)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .lineLimit(2)
+                .minimumScaleFactor(0.65)
+                .allowsTightening(true)
                 .accessibilityIdentifier("\(identifier).updated")
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 175, alignment: .topLeading)
-        .liquidGlassCard()
+        .padding(layout.conditionCardPadding)
+        .frame(maxWidth: .infinity, minHeight: layout.conditionCardMinHeight, alignment: .topLeading)
+        .liquidGlassCard(cornerRadius: layout.conditionCardCornerRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
