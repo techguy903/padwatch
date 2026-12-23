@@ -250,13 +250,13 @@ public struct StreamFeedClient: Sendable {
         self.freshTTL = freshTTL
     }
 
-    public func load() async -> [StreamCatalogEntry] {
+    public func load(forceRevalidate: Bool = false) async -> [StreamCatalogEntry] {
         let bundled = (try? StreamCatalog.bundled()) ?? []
         guard let remoteURL, StreamURLPolicy.directHLS(remoteURL) != nil else {
             return bundled
         }
         let snapshot: FeedSnapshot<[StreamCatalogEntry]> = await RevalidatingLoader(cache: cache, now: now)
-            .load(key: Self.cacheKey, ttl: freshTTL) {
+            .load(key: Self.cacheKey, ttl: freshTTL, forceRevalidate: forceRevalidate) {
                 var request = URLRequest(url: remoteURL)
                 request.cachePolicy = .reloadIgnoringLocalCacheData
                 let (data, response) = try await http.data(for: request)
@@ -350,22 +350,28 @@ public struct StreamFallbackStateMachine: Equatable, Sendable {
         phase = Self.phase(for: source)
     }
 
-    public mutating func playbackFailed() {
-        demote(reason: .playbackFailed)
+    @discardableResult
+    public mutating func playbackFailed() -> StreamFallbackNotice? {
+        advanceAfterFailure(reason: .playbackFailed)
     }
 
-    public mutating func playbackEnded() {
-        demote(reason: .playbackEnded)
+    @discardableResult
+    public mutating func playbackEnded() -> StreamFallbackNotice? {
+        advanceAfterFailure(reason: .playbackEnded)
     }
 
-    /// A rebuffer that outlasts `RebufferWatch.timeout` leaves the spinner for the fallback slate.
-    public mutating func stallTimedOut() {
+    /// A rebuffer that outlasts `RebufferWatch.timeout` leaves the spinner for the fallback slate,
+    /// then automatically hands off when another playable source is configured.
+    @discardableResult
+    public mutating func stallTimedOut() -> StreamFallbackNotice? {
+        let from = current
         switch phase {
         case .liveHLS, .replayOrStandby:
             phase = .countdownSlate(.playbackFailed)
         case .countdownSlate:
-            break
+            return nil
         }
+        return autoSwitchIfNeeded(from: from, reason: .playbackFailed)
     }
 
     /// Moves to the next configured source. The automatic failure path demotes within the current source first.
@@ -409,6 +415,71 @@ public struct StreamFallbackStateMachine: Equatable, Sendable {
         case .countdownSlate:
             break
         }
+    }
+
+    /// Demotes within the current source first. When that lands on a slate and
+    /// another catalog entry can play, hand off automatically and describe it.
+    private mutating func advanceAfterFailure(reason: SlateReason) -> StreamFallbackNotice? {
+        let from = current
+        demote(reason: reason)
+        return autoSwitchIfNeeded(from: from, reason: reason)
+    }
+
+    private mutating func autoSwitchIfNeeded(from: StreamSource?, reason: SlateReason) -> StreamFallbackNotice? {
+        guard case .countdownSlate = phase else { return nil }
+        guard let from, catalog.count > 1 else { return nil }
+        let start = index
+        var next = (index + 1) % catalog.count
+        while next != start {
+            let candidate = catalog[next]
+            let candidatePhase = Self.phase(for: candidate)
+            if case .countdownSlate = candidatePhase {
+                next = (next + 1) % catalog.count
+                continue
+            }
+            index = next
+            phase = candidatePhase
+            return StreamFallbackNotice.make(from: from, to: candidate, reason: reason)
+        }
+        return nil
+    }
+}
+
+/// Compact player toast copy for an automatic fallback handoff.
+public struct StreamFallbackNotice: Equatable, Sendable {
+    public var fromTitle: String
+    public var toTitle: String
+    public var reason: SlateReason
+    public var message: String
+
+    public init(fromTitle: String, toTitle: String, reason: SlateReason, message: String) {
+        self.fromTitle = fromTitle
+        self.toTitle = toTitle
+        self.reason = reason
+        self.message = message
+    }
+
+    /// Builds toast copy for an automatic handoff. Manual selection and
+    /// `.noLiveStream` produce no notice.
+    public static func make(from: StreamSource, to: StreamSource, reason: SlateReason) -> StreamFallbackNotice? {
+        let fromTitle = sanitizedTitle(from.title)
+        let toTitle = sanitizedTitle(to.title)
+        guard let fromTitle, let toTitle else { return nil }
+        let message: String
+        switch reason {
+        case .playbackEnded:
+            message = "\(fromTitle) webcast ended · Switched to \(toTitle)"
+        case .playbackFailed:
+            message = "\(fromTitle) unavailable · Switched to \(toTitle)"
+        case .noLiveStream:
+            return nil
+        }
+        return StreamFallbackNotice(fromTitle: fromTitle, toTitle: toTitle, reason: reason, message: message)
+    }
+
+    private static func sanitizedTitle(_ title: String) -> String? {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 

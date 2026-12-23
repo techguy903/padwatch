@@ -23,6 +23,8 @@ struct PlayerView: View {
     @State private var hideHUD: Task<Void, Never>?
     @State private var showGestureHint = true
     @State private var hideHint: Task<Void, Never>?
+    @State private var visibleFallbackNotice: StreamFallbackNotice?
+    @State private var hideFallbackNotice: Task<Void, Never>?
 
     var body: some View {
         ZStack {
@@ -47,6 +49,9 @@ struct PlayerView: View {
             if miniPinned, overlay != .hud {
                 miniHUD
             }
+            if let notice = visibleFallbackNotice {
+                fallbackNoticePill(notice)
+            }
             if overlay == nil && showGestureHint {
                 gestureHint
             }
@@ -61,11 +66,16 @@ struct PlayerView: View {
             syncPlayback()
             focus = isSlate ? .backup : .video
             fadeGestureHint()
+            presentFallbackNotice(model.fallbackNotice)
         }
         .onDisappear {
             hideHUD?.cancel()
             hideHint?.cancel()
+            hideFallbackNotice?.cancel()
             playback.stop()
+        }
+        .onChange(of: model.fallbackNotice) { _, notice in
+            presentFallbackNotice(notice)
         }
         .onChange(of: overlay) { _, newOverlay in
             if newOverlay == nil {
@@ -259,6 +269,32 @@ struct PlayerView: View {
         }
     }
 
+    /// Top-leading so the pinned conditions HUD on the trailing edge stays clear.
+    /// The pill is not focusable and does not take Siri Remote input.
+    private func fallbackNoticePill(_ notice: StreamFallbackNotice) -> some View {
+        VStack {
+            HStack {
+                Text(notice.message)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Theme.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .liquidGlassCapsule(tint: Theme.card)
+                    .accessibilityIdentifier("player.fallbackNotice")
+                    .accessibilityLabel(notice.message)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, TVOverscan.horizontal)
+            .padding(.top, TVOverscan.vertical)
+            Spacer()
+        }
+        .allowsHitTesting(false)
+        .focusable(false)
+        .transition(.opacity)
+    }
+
     private var statusLabel: String {
         PlayerStatusCopy.label(phase: model.machine.phase, title: model.machine.current?.title)
     }
@@ -299,6 +335,27 @@ struct PlayerView: View {
                 .foregroundStyle(Theme.quiet)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func presentFallbackNotice(_ notice: StreamFallbackNotice?) {
+        hideFallbackNotice?.cancel()
+        guard let notice else {
+            withAnimation(.easeOut(duration: 0.25)) {
+                visibleFallbackNotice = nil
+            }
+            return
+        }
+        withAnimation(.easeIn(duration: 0.2)) {
+            visibleFallbackNotice = notice
+        }
+        hideFallbackNotice = Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.3)) {
+                visibleFallbackNotice = nil
+            }
+            model.clearFallbackNotice()
+        }
     }
 
     private func fadeGestureHint() {

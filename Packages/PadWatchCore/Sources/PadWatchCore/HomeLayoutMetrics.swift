@@ -64,6 +64,8 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     public var watchLiveMinHeight: Double
     public var aboutMinWidth: Double
     public var aboutMinHeight: Double
+    /// Wide enough for `Updated just now` so the Home action row does not jump.
+    public var refreshMinWidth: Double
     public var streamMinWidth: Double
     public var streamMinHeight: Double
     public var streamFocusPadding: Double
@@ -236,6 +238,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             watchLiveMinHeight: size(64),
             aboutMinWidth: size(220),
             aboutMinHeight: size(64),
+            refreshMinWidth: size(280),
             streamMinWidth: size(320),
             streamMinHeight: size(72),
             streamFocusPadding: space(14),
