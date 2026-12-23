@@ -16,9 +16,9 @@ PadWatch sends that token only as an `Authorization: Bearer` header to `https://
 
 The bundled NASA+ stream and the rest of the app work without a token.
 
-## Optional stream catalog URL
+## Stream catalog
 
-If an https catalog address is already stored on this Apple TV, PadWatch downloads the JSON there to replace the built-in stream list. The address is not sent to any other server.
+On launch, PadWatch downloads the hosted stream catalog at `https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json`. If a custom https catalog address is already stored on this Apple TV, PadWatch downloads that JSON instead. The catalog request does not include an account, token, or advertising identifier. If the download fails, PadWatch uses the last cached catalog or the built-in stream list.
 
 ## Public data the app requests
 
@@ -30,6 +30,7 @@ PadWatch requests free public sources so it can show a countdown, conditions, an
 - The public beach and road page at `https://starbase.texas.gov/beach-road-access`
 - FAA temporary flight restriction notices at `https://tfr.faa.gov`
 - SpaceX public launch and webcast metadata at `https://www.spacex.com/launches/`
+- The hosted stream catalog at `https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json`
 - Video from direct https HLS addresses, including the bundled public NASA+ live playlist
 
 Responses are cached on the Apple TV so a failed refresh can keep the last good value. PadWatch does not run an account server and does not attach an advertising identifier. Requests identify the app with the user agent `PadWatch/1.0 (https://github.com/techguy903/padwatch; unofficial)`.

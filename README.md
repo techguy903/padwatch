@@ -24,7 +24,8 @@ Packages/PadWatchCore/      Swift package, macOS 14 and tvOS 17
   3. Beach and road status parsed from `https://starbase.texas.gov/beach-road-access`. An office-closure banner is not treated as a beach closure. A page that does not parse does not replace a good cache.
   4. FAA TFR list (`https://tfr.faa.gov/tfrapi/getTfrList`), plus a GeoJSON shape, limited to Starbase, Boca Chica, Brownsville, and South Padre notices or geometry near that point.
 - `StreamSource` and `StreamFallbackStateMachine`: `liveHLS` → `replayOrStandby` → `countdownSlate`.
-- The built-in catalog has two slots: Launch Broadcast and NASA+. YouTube and non-https URLs are rejected. The NASA+ slot ships the verified NASA+ linear master (`NASAPrime` / `NASAPlus`). Launch Broadcast stays on standby until a live direct HLS URL is discovered or a media key resolves. `StreamProvider.publicPlaylist` remains for custom remote catalogs. Set another `https` HLS URL in `Packages/PadWatchCore/Sources/PadWatchCore/Resources/DefaultStreams.json`. A previously saved `https` JSON catalog with the same `entries` shape still replaces the built-in list.
+- The built-in catalog has two slots: Launch Broadcast and NASA+. YouTube and non-https URLs are rejected. The NASA+ slot ships the verified NASA+ linear master (`NASAPrime` / `NASAPlus`). Launch Broadcast stays on standby until a live direct HLS URL is discovered, a media key resolves, or the hosted catalog publishes a direct `.m3u8`. `StreamProvider.publicPlaylist` remains for custom remote catalogs.
+- Out of the box, every Apple TV fetches the hosted catalog at `https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json` (`catalog/streams.json` in this repo, same `entries` shape as `DefaultStreams.json`). The catalog is cached for 60 seconds and refreshed on launch, on return to the foreground, and every 75 seconds while the app is active, so a Home-screen SpaceX card can flip from `STANDBY` to `LIVE` after `catalog/streams.json` is updated with a live `.m3u8` and `initiallyLive: true`. A direct HTTPS `.m3u8` on `launch-broadcast` plays without an X API bearer token. If the remote catalog is unreachable, PadWatch keeps the last cached catalog, then falls back to bundled `DefaultStreams.json`. A previously saved `https` JSON catalog override still replaces the hosted URL.
 - Live SpaceX discovery checks the hero launch webcast metadata, then `https://www.spacex.com/launches/` and the public webcast JSON that page loads. A discovered X broadcast id is resolved through the official API when a Keychain token is saved. Watch Live prefers a live Launch Broadcast, then NASA+. With no live SpaceX HLS, Launch Broadcast stays on standby and Watch Live falls through to NASA+.
 - Optional X API bearer token in the Keychain (`KeychainTokenStore`). It is sent only as an `Authorization` header to `https://api.x.com/1.1/live_video_stream/status/{mediaKey}.json` when a catalog entry has a media key or discovery finds an X broadcast id. The token is not logged. About no longer shows a token field.
 
@@ -68,7 +69,7 @@ Build version 27B52
 - Apple TV 4K (4th generation)
 - Apple TV 4K (4th generation) (at 1080p)
 
-`swift test` in `Packages/PadWatchCore`: 56 tests, 0 failures.
+`swift test` in `Packages/PadWatchCore`: 67 tests, 0 failures.
 
 `xcodebuild ... -sdk appletvsimulator CODE_SIGNING_ALLOWED=NO build`: `** BUILD SUCCEEDED **`.
 
