@@ -23,11 +23,11 @@ public struct StarbaseConditionsClient: Sendable {
         )
     }
 
-    public func load() async -> StarbaseConditions {
-        async let surfaceSnapshot = surface.load()
-        async let windSnapshot = winds.load()
-        async let beachSnapshot = beach.load()
-        async let airspaceSnapshot = airspace.load()
+    public func load(forceRevalidate: Bool = false) async -> StarbaseConditions {
+        async let surfaceSnapshot = surface.load(forceRevalidate: forceRevalidate)
+        async let windSnapshot = winds.load(forceRevalidate: forceRevalidate)
+        async let beachSnapshot = beach.load(forceRevalidate: forceRevalidate)
+        async let airspaceSnapshot = airspace.load(forceRevalidate: forceRevalidate)
         return await StarbaseConditions(
             surface: surfaceSnapshot,
             upperWinds: windSnapshot,

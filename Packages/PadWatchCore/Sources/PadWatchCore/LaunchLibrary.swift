@@ -38,9 +38,13 @@ public struct LaunchLibraryClient: Sendable {
         RevalidatingLoader(cache: cache, now: now).cached(key: Self.cacheKey, ttl: freshTTL)
     }
 
-    public func load() async -> FeedSnapshot<LaunchSchedule> {
+    public func load(forceRevalidate: Bool = false) async -> FeedSnapshot<LaunchSchedule> {
         let loader = RevalidatingLoader(cache: cache, now: now)
-        return await loader.load(key: Self.cacheKey, ttl: freshTTL) {
+        return await loader.load(
+            key: Self.cacheKey,
+            ttl: freshTTL,
+            forceRevalidate: forceRevalidate
+        ) {
             var request = URLRequest(url: upcomingURL)
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             let (data, response) = try await http.data(for: request)

@@ -2,7 +2,7 @@ import Foundation
 
 public struct BeachAccessClient: Sendable {
     public static let cacheKey = "starbase.beach-road.v1"
-    public static let freshTTL: TimeInterval = 10 * 60
+    public static let freshTTL: TimeInterval = 5 * 60
     public static let pageURL = URLLiteral.make("https://starbase.texas.gov/beach-road-access")
 
     public var http: any HTTPFetching
@@ -29,8 +29,12 @@ public struct BeachAccessClient: Sendable {
         RevalidatingLoader(cache: cache, now: now).cached(key: Self.cacheKey, ttl: freshTTL)
     }
 
-    public func load() async -> FeedSnapshot<BeachAccess> {
-        await RevalidatingLoader(cache: cache, now: now).load(key: Self.cacheKey, ttl: freshTTL) {
+    public func load(forceRevalidate: Bool = false) async -> FeedSnapshot<BeachAccess> {
+        await RevalidatingLoader(cache: cache, now: now).load(
+            key: Self.cacheKey,
+            ttl: freshTTL,
+            forceRevalidate: forceRevalidate
+        ) {
             var request = URLRequest(url: pageURL)
             request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
             let (data, response) = try await http.data(for: request)

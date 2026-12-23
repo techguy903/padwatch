@@ -10,14 +10,18 @@ final class ForegroundRefreshTests: XCTestCase {
     func testWeatherTTLsMatchTheFiveMinutePoll() {
         XCTAssertEqual(NWSClient.freshTTL, ForegroundRefreshPolicy.conditionsRefreshInterval)
         XCTAssertEqual(OpenMeteoClient.freshTTL, ForegroundRefreshPolicy.conditionsRefreshInterval)
+        XCTAssertEqual(BeachAccessClient.freshTTL, ForegroundRefreshPolicy.conditionsRefreshInterval)
+        XCTAssertEqual(TFRClient.freshTTL, ForegroundRefreshPolicy.conditionsRefreshInterval)
     }
 
-    func testLaunchBeachAndTFRTTLsStayRespectfulOfFreeAPIs() {
+    func testConditionTTLsAreFiveMinutesAndLaunchLibraryStaysSeven() {
+        XCTAssertEqual(NWSClient.freshTTL, 5 * 60)
+        XCTAssertEqual(OpenMeteoClient.freshTTL, 5 * 60)
+        XCTAssertEqual(BeachAccessClient.freshTTL, 5 * 60)
+        XCTAssertEqual(TFRClient.freshTTL, 5 * 60)
         XCTAssertEqual(LaunchLibraryClient.freshTTL, 7 * 60)
         XCTAssertGreaterThanOrEqual(LaunchLibraryClient.freshTTL, ForegroundRefreshPolicy.conditionsRefreshInterval)
         XCTAssertLessThanOrEqual(LaunchLibraryClient.freshTTL, 10 * 60)
-        XCTAssertEqual(BeachAccessClient.freshTTL, 10 * 60)
-        XCTAssertEqual(TFRClient.freshTTL, 10 * 60)
     }
 
     func testCacheIsFreshUntilTheTTLBoundary() {
@@ -47,16 +51,16 @@ final class ForegroundRefreshTests: XCTestCase {
         )
     }
 
-    func testFiveMinuteTickRevalidatesWeatherAndKeepsLongerTTLsCached() {
+    func testFiveMinuteTickRevalidatesConditionsAndKeepsLaunchLibraryCached() {
         let fetchedAt = Fixture.date("2026-12-23T18:00:00Z")
         let firstTick = fetchedAt.addingTimeInterval(ForegroundRefreshPolicy.conditionsRefreshInterval)
         let secondTick = fetchedAt.addingTimeInterval(2 * ForegroundRefreshPolicy.conditionsRefreshInterval)
 
         XCTAssertTrue(ForegroundRefreshPolicy.pollShouldFetch(fetchedAt: fetchedAt, now: firstTick, ttl: NWSClient.freshTTL))
         XCTAssertTrue(ForegroundRefreshPolicy.pollShouldFetch(fetchedAt: fetchedAt, now: firstTick, ttl: OpenMeteoClient.freshTTL))
+        XCTAssertTrue(ForegroundRefreshPolicy.pollShouldFetch(fetchedAt: fetchedAt, now: firstTick, ttl: BeachAccessClient.freshTTL))
+        XCTAssertTrue(ForegroundRefreshPolicy.pollShouldFetch(fetchedAt: fetchedAt, now: firstTick, ttl: TFRClient.freshTTL))
         XCTAssertFalse(ForegroundRefreshPolicy.pollShouldFetch(fetchedAt: fetchedAt, now: firstTick, ttl: LaunchLibraryClient.freshTTL))
-        XCTAssertFalse(ForegroundRefreshPolicy.pollShouldFetch(fetchedAt: fetchedAt, now: firstTick, ttl: BeachAccessClient.freshTTL))
-        XCTAssertFalse(ForegroundRefreshPolicy.pollShouldFetch(fetchedAt: fetchedAt, now: firstTick, ttl: TFRClient.freshTTL))
 
         XCTAssertTrue(ForegroundRefreshPolicy.pollShouldFetch(fetchedAt: fetchedAt, now: secondTick, ttl: LaunchLibraryClient.freshTTL))
         XCTAssertTrue(ForegroundRefreshPolicy.pollShouldFetch(fetchedAt: fetchedAt, now: secondTick, ttl: BeachAccessClient.freshTTL))
@@ -213,25 +217,35 @@ final class ForegroundRefreshTests: XCTestCase {
         XCTAssertEqual(laterHTTP.requestedURLs, [LaunchLibraryClient.upcomingURL])
     }
 
-    func testBeachAndTFRStayCachedAcrossAFiveMinutePoll() async throws {
+    func testBeachAndTFRRevalidateAtTheFiveMinuteBoundary() async throws {
         let fetchedAt = Fixture.date("2026-12-23T18:00:00Z")
         let fiveMinutes = fetchedAt.addingTimeInterval(ForegroundRefreshPolicy.conditionsRefreshInterval)
+        let closedHTML = "<html><body><span>Boca Chica Beach is currently closed.</span><h2>Road Updates</h2><p>No road delays.</p></body></html>"
+        let openHTML = "<html><body><span>Boca Chica Beach is currently open.</span><h2>Road Updates</h2><p>No road delays.</p></body></html>"
 
         let beachCache = MemoryResponseCache()
         let beachHTTP = StubHTTP()
-        beachHTTP.add(
-            url: BeachAccessClient.pageURL,
-            body: Fixture.data("<html><body><span>Boca Chica Beach is currently closed.</span><h2>Road Updates</h2><p>No road delays.</p></body></html>")
-        )
+        beachHTTP.add(url: BeachAccessClient.pageURL, body: Fixture.data(closedHTML))
         let beachFirst = await BeachAccessClient(http: beachHTTP, cache: beachCache, now: { fetchedAt }).load()
         XCTAssertEqual(beachFirst.state, .revalidated)
         XCTAssertEqual(beachFirst.value?.beach, .closed)
 
         let beachFreshHTTP = StubHTTP()
         beachFreshHTTP.failAll()
-        let beachAtFive = await BeachAccessClient(http: beachFreshHTTP, cache: beachCache, now: { fiveMinutes }).load()
-        XCTAssertEqual(beachAtFive.state, .fresh)
+        let beachBeforeBoundary = await BeachAccessClient(
+            http: beachFreshHTTP,
+            cache: beachCache,
+            now: { fetchedAt.addingTimeInterval(BeachAccessClient.freshTTL - 1) }
+        ).load()
+        XCTAssertEqual(beachBeforeBoundary.state, .fresh)
         XCTAssertTrue(beachFreshHTTP.requestedURLs.isEmpty)
+
+        let beachBoundaryHTTP = StubHTTP()
+        beachBoundaryHTTP.add(url: BeachAccessClient.pageURL, body: Fixture.data(openHTML))
+        let beachAtFive = await BeachAccessClient(http: beachBoundaryHTTP, cache: beachCache, now: { fiveMinutes }).load()
+        XCTAssertEqual(beachAtFive.state, .revalidated)
+        XCTAssertEqual(beachAtFive.value?.beach, .open)
+        XCTAssertEqual(beachBoundaryHTTP.requestedURLs, [BeachAccessClient.pageURL])
 
         let tfrCache = MemoryResponseCache()
         let tfrHTTP = StubHTTP()
@@ -241,9 +255,23 @@ final class ForegroundRefreshTests: XCTestCase {
 
         let tfrFreshHTTP = StubHTTP()
         tfrFreshHTTP.failAll()
-        let tfrAtFive = await TFRClient(http: tfrFreshHTTP, cache: tfrCache, now: { fiveMinutes }).load()
-        XCTAssertEqual(tfrAtFive.state, .fresh)
+        let tfrBeforeBoundary = await TFRClient(
+            http: tfrFreshHTTP,
+            cache: tfrCache,
+            now: { fetchedAt.addingTimeInterval(TFRClient.freshTTL - 1) }
+        ).load()
+        XCTAssertEqual(tfrBeforeBoundary.state, .fresh)
         XCTAssertTrue(tfrFreshHTTP.requestedURLs.isEmpty)
+
+        let tfrBoundaryHTTP = StubHTTP()
+        tfrBoundaryHTTP.add(
+            url: TFRClient.listURL,
+            body: Fixture.data(#"[{"notam_id":"1","type":"SPACE OPERATIONS","state":"TX","description":"Starbase, TX"}]"#)
+        )
+        let tfrAtFive = await TFRClient(http: tfrBoundaryHTTP, cache: tfrCache, now: { fiveMinutes }).load()
+        XCTAssertEqual(tfrAtFive.state, .revalidated)
+        XCTAssertEqual(tfrAtFive.value?.notices.map(\.id), ["1"])
+        XCTAssertEqual(tfrBoundaryHTTP.requestedURLs, [TFRClient.listURL])
     }
 
     private func stubNWS(_ http: StubHTTP, summary: String) {

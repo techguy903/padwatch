@@ -40,8 +40,12 @@ public struct NWSClient: Sendable {
         RevalidatingLoader(cache: cache, now: now).cached(key: Self.cacheKey, ttl: freshTTL)
     }
 
-    public func load() async -> FeedSnapshot<SurfaceWeather> {
-        await RevalidatingLoader(cache: cache, now: now).load(key: Self.cacheKey, ttl: freshTTL) {
+    public func load(forceRevalidate: Bool = false) async -> FeedSnapshot<SurfaceWeather> {
+        await RevalidatingLoader(cache: cache, now: now).load(
+            key: Self.cacheKey,
+            ttl: freshTTL,
+            forceRevalidate: forceRevalidate
+        ) {
             try await fetch()
         }
     }

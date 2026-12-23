@@ -45,8 +45,12 @@ public struct OpenMeteoClient: Sendable {
         RevalidatingLoader(cache: cache, now: now).cached(key: Self.cacheKey, ttl: freshTTL)
     }
 
-    public func load() async -> FeedSnapshot<WindProfile> {
-        await RevalidatingLoader(cache: cache, now: now).load(key: Self.cacheKey, ttl: freshTTL) {
+    public func load(forceRevalidate: Bool = false) async -> FeedSnapshot<WindProfile> {
+        await RevalidatingLoader(cache: cache, now: now).load(
+            key: Self.cacheKey,
+            ttl: freshTTL,
+            forceRevalidate: forceRevalidate
+        ) {
             let request = URLRequest(url: forecastURL)
             let (data, response) = try await http.data(for: request)
             let body = try HTTP.validate(response, data: data)

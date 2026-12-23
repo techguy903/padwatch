@@ -215,14 +215,23 @@ final class AppModel: ObservableObject {
     }
 
     func refresh() async {
-        await refreshConditionsAndLaunches()
+        await refreshConditionsAndLaunches(
+            forceRevalidateConditions: true,
+            forceRevalidateLaunches: true
+        )
         await refreshStreams()
     }
 
     /// Reloads Starbase Conditions and the SpaceX launch schedule.
     /// Overlapping calls return immediately so a 5-minute tick and a foreground
     /// resume cannot stack. Cache TTLs still skip the network on a quick app switch.
-    func refreshConditionsAndLaunches() async {
+    /// Automatic 5-minute ticks force-revalidate the four condition feeds so a
+    /// timer that fires 1–2s before `fetchedAt + 300s` still hits the network.
+    /// Launch Library stays on its 7-minute TTL unless the user asked for a refresh.
+    func refreshConditionsAndLaunches(
+        forceRevalidateConditions: Bool = false,
+        forceRevalidateLaunches: Bool = false
+    ) async {
         guard let backend, !fixture else { return }
         guard conditionsRefreshGate.begin() else { return }
         defer { conditionsRefreshGate.end() }
@@ -231,11 +240,11 @@ final class AppModel: ObservableObject {
         if let cached = launchClient.cached() {
             apply(schedule: cached)
         }
-        apply(schedule: await launchClient.load())
+        apply(schedule: await launchClient.load(forceRevalidate: forceRevalidateLaunches))
 
         let starbase = makeStarbaseClient(backend)
         conditions = merging(cached: starbase.cached(), into: conditions)
-        conditions = await starbase.load()
+        conditions = await starbase.load(forceRevalidate: forceRevalidateConditions)
     }
 
     func refreshStreams() async {
@@ -333,7 +342,7 @@ final class AppModel: ObservableObject {
         conditionsTicker?.invalidate()
         let timer = Timer(timeInterval: Self.conditionsRefreshInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                await self?.refreshConditionsAndLaunches()
+                await self?.refreshConditionsAndLaunches(forceRevalidateConditions: true)
             }
         }
         RunLoop.main.add(timer, forMode: .common)
