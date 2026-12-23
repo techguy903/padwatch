@@ -121,6 +121,41 @@ final class CountdownTests: XCTestCase {
         XCTAssertTrue(snapshot.netUTCText.contains("GMT"))
     }
 
+    func testNetFormattingFollowsViewerTimeZoneAndDaylightSaving() {
+        let winterNet = launch(net: "2026-01-15T18:00:00Z", status: .go)
+        let summerNet = launch(net: "2026-07-15T18:00:00Z", status: .go)
+        let winterNow = Fixture.date("2026-01-15T17:00:00Z")
+        let summerNow = Fixture.date("2026-07-15T17:00:00Z")
+
+        let cases: [(TimeZone, Date, Launch, String, String)] = [
+            (TimeZone(identifier: "America/Los_Angeles")!, winterNow, winterNet, "10:00:00 AM", "PST"),
+            (TimeZone(identifier: "America/Los_Angeles")!, summerNow, summerNet, "11:00:00 AM", "PDT"),
+            (TimeZone(identifier: "America/Denver")!, winterNow, winterNet, "11:00:00 AM", "MST"),
+            (TimeZone(identifier: "America/Denver")!, summerNow, summerNet, "12:00:00 PM", "MDT"),
+            (TimeZone(identifier: "America/Chicago")!, winterNow, winterNet, "12:00:00 PM", "CST"),
+            (TimeZone(identifier: "America/Chicago")!, summerNow, summerNet, "1:00:00 PM", "CDT"),
+            (TimeZone(identifier: "America/New_York")!, winterNow, winterNet, "1:00:00 PM", "EST"),
+            (TimeZone(identifier: "America/New_York")!, summerNow, summerNet, "2:00:00 PM", "EDT"),
+            (TimeZone(secondsFromGMT: 0)!, winterNow, winterNet, "6:00:00 PM", "GMT"),
+            (TimeZone(identifier: "Europe/London")!, winterNow, winterNet, "6:00:00 PM", "GMT"),
+            (TimeZone(identifier: "Europe/London")!, summerNow, summerNet, "7:00:00 PM", "BST"),
+            (TimeZone(identifier: "Asia/Tokyo")!, winterNow, winterNet, "3:00:00 AM", "JST")
+        ]
+
+        for (timeZone, now, launch, clock, abbreviation) in cases {
+            let snapshot = calculator.snapshot(launch: launch, now: now, timeZone: timeZone)
+            XCTAssertTrue(snapshot.netLocalText.contains(clock), "\(timeZone.identifier) \(snapshot.netLocalText)")
+            XCTAssertTrue(snapshot.netLocalText.contains(abbreviation), "\(timeZone.identifier) \(snapshot.netLocalText)")
+        }
+
+        let tokyo = calculator.snapshot(
+            launch: winterNet,
+            now: winterNow,
+            timeZone: TimeZone(identifier: "Asia/Tokyo")!
+        )
+        XCTAssertTrue(tokyo.netLocalText.contains("Jan 16, 2026"), tokyo.netLocalText)
+    }
+
     func testStatusPillText() {
         XCTAssertEqual(LaunchStatus.go.pillText, "GO")
         XCTAssertEqual(LaunchStatus.hold.pillText, "HOLD")
@@ -163,5 +198,31 @@ final class CountdownTests: XCTestCase {
         )
         XCTAssertEqual(label, "Last updated 12:15 PM CST")
         XCTAssertEqual(Freshness.label(lastUpdated: nil, now: Date(), timeZone: chicago), "No cached update")
+    }
+
+    func testFreshnessLabelFollowsViewerTimeZoneAndDaylightSaving() {
+        let winterUpdated = Fixture.date("2026-01-15T18:15:00Z")
+        let summerUpdated = Fixture.date("2026-07-15T18:15:00Z")
+        let winterNow = Fixture.date("2026-01-15T18:20:00Z")
+        let summerNow = Fixture.date("2026-07-15T18:20:00Z")
+
+        let cases: [(TimeZone, Date, Date, String)] = [
+            (TimeZone(identifier: "America/Los_Angeles")!, winterUpdated, winterNow, "Last updated 10:15 AM PST"),
+            (TimeZone(identifier: "America/Los_Angeles")!, summerUpdated, summerNow, "Last updated 11:15 AM PDT"),
+            (TimeZone(identifier: "America/Chicago")!, winterUpdated, winterNow, "Last updated 12:15 PM CST"),
+            (TimeZone(identifier: "America/Chicago")!, summerUpdated, summerNow, "Last updated 1:15 PM CDT"),
+            (TimeZone(identifier: "America/New_York")!, winterUpdated, winterNow, "Last updated 1:15 PM EST"),
+            (TimeZone(identifier: "America/New_York")!, summerUpdated, summerNow, "Last updated 2:15 PM EDT"),
+            (TimeZone(secondsFromGMT: 0)!, winterUpdated, winterNow, "Last updated 6:15 PM GMT"),
+            (TimeZone(identifier: "Asia/Tokyo")!, winterUpdated, winterNow, "Last updated 3:15 AM JST")
+        ]
+
+        for (timeZone, lastUpdated, now, expected) in cases {
+            XCTAssertEqual(
+                Freshness.label(lastUpdated: lastUpdated, now: now, timeZone: timeZone),
+                expected,
+                timeZone.identifier
+            )
+        }
     }
 }

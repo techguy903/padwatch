@@ -39,7 +39,7 @@ Watch a large countdown and a GO, HOLD, or SCRUBBED status. Watch Live plays a l
 
 Four condition tiles refresh on their own: surface weather, upper-level winds, beach and road status, and nearby airspace notices. A failed refresh keeps that tile's last good value and does not clear the others.
 
-Video stays in the app. There is no web browser, no YouTube handoff, and no scraping of social posts. Only direct https HLS addresses play. An optional X API bearer token, if you add one in Settings, is stored only in the Apple TV Keychain and is sent only to api.x.com to resolve a media key you configured. NASA+ playback does not need that token.
+Video stays in the app. There is no web browser, no YouTube handoff, and no scraping of social posts. Only direct https HLS addresses play. NASA+ playback needs no account and no setup. Launch times and freshness stamps follow the time zone set on the Apple TV.
 
 No account. No ads. No analytics and no tracking. Schedule, weather, beach, road, and airspace data come from free public sources.
 
@@ -78,7 +78,7 @@ https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-
 
 That stream is a free public HLS master. The reviewer does not need an account, a token, or a special network entitlement beyond ordinary https. Launch Broadcast ships with a null URL and stays on standby until a live direct https HLS address is discovered or a media key resolves. Watch Live then prefers that live launch stream; otherwise it plays NASA+.
 
-Optional X API bearer token: Settings → X API bearer token. It is stored only in the Apple TV Keychain and is sent only as an Authorization header to https://api.x.com/1.1/live_video_stream/status/{mediaKey}.json when a catalog entry has a media key or discovery finds an X broadcast id. Leave the field empty. NASA+ playback does not use it.
+About, beside Watch Live, shows the unofficial disclaimer and a short description of the Apple TV experience. There is no token field and no stream catalog field on that screen. NASA+ playback needs no account.
 
 Other network calls are free public feeds, each cached on its own: Launch Library 2 (ll.thespacedevs.com) for the countdown and webcast metadata, api.weather.gov, api.open-meteo.com, the beach and road page at starbase.texas.gov, the FAA TFR list at tfr.faa.gov, and SpaceX public launch webcast metadata. The app does not call a paid API.
 

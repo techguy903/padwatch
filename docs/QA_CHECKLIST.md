@@ -48,4 +48,4 @@ Run on Apple TV 4K at 1080p, tvOS 17 or newer, for a full evening with the netwo
 - [ ] Leave playback (Menu) and let a stream play to completion. The Apple TV is allowed to sleep again after end, stall fallback, or dismiss.
 - [ ] Pull the network for more than 15 seconds during playback. The fallback slate appears with Switch to Backup, not an endless spinner.
 - [ ] Rejoin the network, Switch to Backup, and confirm the shelf stays a single horizontal row with three or four feeds.
-- [ ] Confirm About, the token field, and the four condition tiles after the soak. No tile is blank because a sibling failed.
+- [ ] Confirm About, the unofficial disclaimer, and the four condition tiles after the soak. No tile is blank because a sibling failed.

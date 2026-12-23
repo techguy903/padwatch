@@ -61,12 +61,20 @@ struct HorizonGlow: View {
 
 enum LegalCopy {
     static let unofficialDisclaimer = """
-    Unofficial. PadWatch is not affiliated with, endorsed by, or sponsored by SpaceX. \
-    Launch names arrive from a public schedule feed. Playback is limited to direct HLS \
-    URLs you configure, plus an optional official broadcast lookup that uses a bearer \
-    token stored in this Apple TV's Keychain. PadWatch does not embed web pages, open \
-    YouTube, or call a paid data API.
+    Unofficial. PadWatch is not affiliated with, endorsed by, or sponsored by SpaceX.
     """
+
+    static let aboutSummary = """
+    PadWatch is built for the big screen. Live launch streams, real-time T-minus \
+    countdowns in your local time zone, and live Starbase pad and weather conditions \
+    come together in one clean Apple TV experience.
+    """
+
+    static let aboutHighlights = [
+        "Watch live launch coverage from the couch, with a picture that stays on the TV.",
+        "Follow the countdown and NET time in the time zone set on this Apple TV.",
+        "See Starbase pad, weather, beach, and visibility conditions at a glance."
+    ]
 }
 
 enum StatusStyle {

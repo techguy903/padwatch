@@ -9,8 +9,6 @@ final class AppModel: ObservableObject {
     @Published var conditions: StarbaseConditions
     @Published var streams: [StreamSource] = []
     @Published var machine: StreamFallbackStateMachine
-    @Published var tokenSaved = false
-    @Published var statusMessage: String?
     @Published var catalogURL: String = ""
     @Published var scheduleState: FeedLoadState = .loading
 
@@ -37,7 +35,7 @@ final class AppModel: ObservableObject {
         self.countdown = calculator.snapshot(
             launch: Launch(id: "pending", name: "Pending", provider: "", status: .tbd),
             now: clock(),
-            timeZone: StarbaseSite.timeZone
+            timeZone: .autoupdatingCurrent
         )
         self.conditions = .loading
         self.machine = StreamFallbackStateMachine(catalog: [])
@@ -61,8 +59,6 @@ final class AppModel: ObservableObject {
             fixture: false
         )
         model.catalogURL = UserDefaults.standard.string(forKey: Keys.catalogURL) ?? ""
-        let saved = try? tokens.loadBearerToken()
-        model.tokenSaved = !(saved ?? "").isEmpty
         model.start()
         return model
     }
@@ -179,40 +175,6 @@ final class AppModel: ObservableObject {
         machine = updated
     }
 
-    func saveToken(_ raw: String) {
-        guard let tokens = backend?.tokens else {
-            statusMessage = "Token storage is unavailable in this session."
-            return
-        }
-        do {
-            try tokens.saveBearerToken(raw)
-            let current = try tokens.loadBearerToken()
-            tokenSaved = !(current ?? "").isEmpty
-            statusMessage = tokenSaved ? "Token saved in the Keychain on this Apple TV." : "Token removed."
-            Task { await refreshStreams() }
-        } catch {
-            statusMessage = "The Keychain could not store the token."
-        }
-    }
-
-    func deleteToken() {
-        saveToken("")
-    }
-
-    func saveCatalogURL(_ raw: String) {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            guard let url = URL(string: trimmed), url.scheme?.lowercased() == "https" else {
-                statusMessage = "The stream catalog URL has to be https."
-                return
-            }
-        }
-        catalogURL = trimmed
-        UserDefaults.standard.set(trimmed, forKey: Keys.catalogURL)
-        statusMessage = trimmed.isEmpty ? "Using the built-in stream catalog." : "Stream catalog URL saved."
-        Task { await refreshStreams() }
-    }
-
     func watchPreferred() {
         if let live = streams.first(where: { $0.badge == .live }) {
             activateStream(live.id)
@@ -266,7 +228,7 @@ final class AppModel: ObservableObject {
 
     private func tick() {
         guard let hero else { return }
-        countdown = calculator.snapshot(launch: hero, now: clock(), timeZone: StarbaseSite.timeZone)
+        countdown = calculator.snapshot(launch: hero, now: clock(), timeZone: .autoupdatingCurrent)
     }
 
     private func apply(schedule: FeedSnapshot<LaunchSchedule>) {
@@ -275,9 +237,6 @@ final class AppModel: ObservableObject {
             hero = HeroSelection.hero(in: launches, now: clock())
         }
         scheduleState = schedule.state
-        if schedule.state == .staleFallback {
-            statusMessage = "Showing the cached launch schedule."
-        }
         tick()
     }
 
