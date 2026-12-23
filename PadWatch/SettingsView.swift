@@ -17,10 +17,13 @@ struct SettingsView: View {
     var body: some View {
         ZStack {
             Theme.background.ignoresSafeArea()
+            HorizonGlow()
+                .ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     Text("About")
                         .font(.system(size: 48, weight: .bold))
+                        .foregroundStyle(Theme.primaryText)
                     Text(LegalCopy.unofficialDisclaimer)
                         .font(.title3)
                         .foregroundStyle(Theme.muted)
@@ -30,6 +33,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("X API bearer token")
                             .font(.title2.weight(.semibold))
+                            .foregroundStyle(Theme.primaryText)
                         Text(model.tokenSaved ? "A token is stored in the Keychain on this Apple TV." : "No token stored.")
                             .foregroundStyle(Theme.muted)
                             .accessibilityIdentifier("settings.tokenStatus")
@@ -41,20 +45,25 @@ struct SettingsView: View {
                                 model.saveToken(tokenDraft)
                                 tokenDraft = ""
                             }
+                            .liquidGlassProminentButton()
                             .accessibilityIdentifier("settings.saveToken")
                             .focused($focused, equals: .save)
                             Button("Remove Token") {
                                 tokenDraft = ""
                                 model.deleteToken()
                             }
+                            .liquidGlassSecondaryButton()
                             .accessibilityIdentifier("settings.removeToken")
                             .focused($focused, equals: .remove)
                         }
                     }
+                    .padding(22)
+                    .liquidGlassCard()
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Stream catalog URL")
                             .font(.title2.weight(.semibold))
+                            .foregroundStyle(Theme.primaryText)
                         Text("Optional https JSON feed. Leave this empty to use the built-in direct HLS catalog.")
                             .foregroundStyle(Theme.muted)
                         TextField("https://example.com/streams.json", text: $catalogDraft)
@@ -64,14 +73,17 @@ struct SettingsView: View {
                         Button("Save Catalog URL") {
                             model.saveCatalogURL(catalogDraft)
                         }
+                        .liquidGlassProminentButton()
                         .focused($focused, equals: .saveCatalog)
                         .accessibilityIdentifier("settings.saveCatalog")
                     }
+                    .padding(22)
+                    .liquidGlassCard()
 
                     if let statusMessage = model.statusMessage {
                         Text(statusMessage)
                             .font(.title3)
-                            .foregroundStyle(Theme.amber)
+                            .foregroundStyle(Theme.accent)
                             .accessibilityIdentifier("settings.status")
                     }
                 }
