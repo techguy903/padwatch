@@ -20,6 +20,8 @@ struct HomeView: View {
         NavigationStack {
             ZStack(alignment: .topLeading) {
                 Theme.background.ignoresSafeArea()
+                HorizonGlow()
+                    .ignoresSafeArea()
                 VStack(alignment: .leading, spacing: 18) {
                     header
                     heroBlock
@@ -35,6 +37,7 @@ struct HomeView: View {
                 .padding(.vertical, TVOverscan.vertical)
                 .ignoresSafeArea()
                 .focusScope(homeFocusNamespace)
+                .foregroundStyle(Theme.primaryText)
             }
             .navigationDestination(isPresented: $showSettings) {
                 SettingsView()
@@ -58,6 +61,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("PadWatch")
                     .font(.system(size: 36, weight: .bold))
+                    .foregroundStyle(Theme.primaryText)
                 Text(model.hero?.location ?? "Starbase conditions and direct HLS")
                     .font(.title3)
                     .foregroundStyle(Theme.muted)
@@ -74,12 +78,12 @@ struct HomeView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
                     Text(model.countdown.signText)
                         .font(.system(size: 50, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.amber)
+                        .foregroundStyle(Theme.accent)
                     if !model.countdown.digitsText.isEmpty {
                         Text(model.countdown.digitsText)
                             .font(.system(size: 50, weight: .bold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.primaryText)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -92,6 +96,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(model.hero?.name ?? "No orbital launch in the schedule")
                     .font(.system(size: 32, weight: .semibold))
+                    .foregroundStyle(Theme.primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Text(netLine)
@@ -121,7 +126,7 @@ struct HomeView: View {
                     .font(.title3.weight(.semibold))
                     .frame(minWidth: 220, minHeight: 64)
             }
-            .buttonStyle(.card)
+            .liquidGlassSecondaryButton()
             .focused($focus, equals: .settings)
             .accessibilityIdentifier("home.settings")
             Spacer(minLength: 0)
@@ -137,8 +142,7 @@ struct HomeView: View {
                 .font(.system(size: 32, weight: .bold))
                 .frame(minWidth: 420, minHeight: 64)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(Theme.amber)
+        .liquidGlassProminentButton()
         .focused($focus, equals: .watchLive)
         .accessibilityIdentifier("home.watchLive")
     }
@@ -147,6 +151,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Streams")
                 .font(.title2.weight(.semibold))
+                .foregroundStyle(Theme.primaryText)
                 .accessibilityIdentifier("home.streams")
             ScrollView(.horizontal) {
                 HStack(spacing: 20) {
@@ -157,8 +162,7 @@ struct HomeView: View {
                         } label: {
                             StreamCard(stream: stream)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Theme.amber)
+                        .liquidGlassProminentButton()
                         .focused($focus, equals: .stream(stream.id))
                         .accessibilityIdentifier("home.stream.\(stream.id)")
                         .accessibilityLabel("\(stream.title), \(stream.badge.rawValue)")
@@ -173,6 +177,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Starbase Conditions")
                 .font(.title2.weight(.semibold))
+                .foregroundStyle(Theme.primaryText)
             HStack(alignment: .top, spacing: 18) {
                 ConditionTile(
                     identifier: "home.condition.surface",
@@ -266,9 +271,8 @@ struct StatusPill: View {
             .font(.system(size: 26, weight: .heavy))
             .padding(.horizontal, 18)
             .padding(.vertical, 8)
-            .background(StatusStyle.color(for: status).opacity(0.18), in: Capsule())
-            .overlay(Capsule().stroke(StatusStyle.color(for: status), lineWidth: 2))
             .foregroundStyle(StatusStyle.color(for: status))
+            .liquidGlassCapsule(tint: StatusStyle.color(for: status))
             .accessibilityIdentifier("home.statusPill")
             .accessibilityLabel(status.pillText)
     }
@@ -289,7 +293,7 @@ struct StreamCard: View {
                 .minimumScaleFactor(0.85)
             HStack(spacing: 6) {
                 Circle()
-                    .fill(isLive ? Color(red: 0xEF / 255, green: 0x44 / 255, blue: 0x44 / 255) : Color.white.opacity(0.45))
+                    .fill(isLive ? Theme.liveDot : Color.white.opacity(0.45))
                     .frame(width: 8, height: 8)
                     .opacity(isLive && pulse && !reduceMotion ? 0.45 : 1)
                     .scaleEffect(isLive && pulse && !reduceMotion ? 0.86 : 1)
@@ -332,9 +336,10 @@ struct ConditionTile: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title.uppercased())
                 .font(.caption.weight(.bold))
-                .foregroundStyle(Theme.amber)
+                .foregroundStyle(Theme.accent)
             Text(value)
                 .font(.title3.weight(.semibold))
+                .foregroundStyle(Theme.primaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -348,16 +353,14 @@ struct ConditionTile: View {
             Spacer(minLength: 0)
             Text(freshness)
                 .font(.caption)
-                .foregroundStyle(state == .staleFallback ? Theme.hold : Theme.muted)
+                .foregroundStyle(state == .staleFallback ? Theme.hold : Theme.quiet)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .accessibilityIdentifier("\(identifier).updated")
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 175, alignment: .topLeading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
-        .clipped()
+        .liquidGlassCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }

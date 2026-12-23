@@ -110,11 +110,12 @@ struct PlayerView: View {
         VStack(spacing: 22) {
             Text(model.countdown.signText)
                 .font(.system(size: 50, weight: .bold, design: .rounded))
-                .foregroundStyle(Theme.amber)
+                .foregroundStyle(Theme.accent)
             if !model.countdown.digitsText.isEmpty {
                 Text(model.countdown.digitsText)
                     .font(.system(size: 50, weight: .bold, design: .rounded))
                     .monospacedDigit()
+                    .foregroundStyle(Theme.primaryText)
             }
             Text(slateReason)
                 .font(.title3)
@@ -122,6 +123,7 @@ struct PlayerView: View {
                 .multilineTextAlignment(.center)
             Text(nowPlaying)
                 .font(.title3.weight(.semibold))
+                .foregroundStyle(Theme.primaryText)
                 .accessibilityIdentifier("player.nowPlaying")
             Button {
                 model.switchToBackup()
@@ -130,14 +132,13 @@ struct PlayerView: View {
                     .font(.title2.weight(.bold))
                     .frame(minWidth: 420, minHeight: 68)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.amber)
+            .liquidGlassProminentButton()
             .focused($focus, equals: .backup)
             .accessibilityIdentifier("player.switchToBackup")
         }
         .padding(48)
         .frame(maxWidth: 920)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .liquidGlassCard(cornerRadius: 32)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("player.fallbackSlate")
     }
@@ -148,6 +149,7 @@ struct PlayerView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Streams")
                     .font(.title3.weight(.bold))
+                    .foregroundStyle(Theme.primaryText)
                 ScrollView(.horizontal) {
                     HStack(spacing: 18) {
                         ForEach(model.streams) { stream in
@@ -161,12 +163,13 @@ struct PlayerView: View {
                                         .foregroundStyle(stream.badge == .live ? Theme.go : Theme.muted)
                                     Text(stream.title)
                                         .font(.headline.weight(.semibold))
+                                        .foregroundStyle(Theme.primaryText)
                                         .lineLimit(2)
                                 }
                                 .frame(width: 320, alignment: .leading)
                                 .padding(.vertical, 6)
                             }
-                            .buttonStyle(.card)
+                            .liquidGlassSecondaryButton()
                             .focused($focus, equals: .stream(stream.id))
                             .accessibilityIdentifier("player.stream.\(stream.id)")
                         }
@@ -177,7 +180,7 @@ struct PlayerView: View {
             .padding(.horizontal, 28)
             .padding(.vertical, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial)
+            .liquidGlassCard(cornerRadius: 28)
             .padding(.horizontal, TVOverscan.horizontal)
             .padding(.bottom, TVOverscan.vertical)
         }
@@ -192,6 +195,7 @@ struct PlayerView: View {
                 HStack {
                     Text("Starbase Launch HUD")
                         .font(.title2.weight(.bold))
+                        .foregroundStyle(Theme.primaryText)
                     Spacer()
                     Button {
                         miniPinned.toggle()
@@ -199,7 +203,7 @@ struct PlayerView: View {
                         Text(miniPinned ? "Unpin Mini HUD" : "Pin Mini HUD")
                             .font(.headline.weight(.semibold))
                     }
-                    .buttonStyle(.card)
+                    .liquidGlassSecondaryButton()
                     .focused($focus, equals: .pin)
                     .accessibilityIdentifier("player.pinMiniHUD")
                 }
@@ -211,7 +215,7 @@ struct PlayerView: View {
                 }
             }
             .padding(28)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .liquidGlassCard(cornerRadius: 28)
             .padding(.horizontal, TVOverscan.horizontal)
             .padding(.top, TVOverscan.vertical)
             Spacer()
@@ -227,10 +231,11 @@ struct PlayerView: View {
                 Spacer()
                 Text(miniLine)
                     .font(.callout.weight(.semibold))
+                    .foregroundStyle(Theme.primaryText)
                     .lineLimit(1)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .liquidGlassCapsule(tint: Theme.card)
                     .accessibilityIdentifier("player.miniHUD")
             }
             .padding(.horizontal, TVOverscan.horizontal)
@@ -283,13 +288,14 @@ struct PlayerView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title.uppercased())
                 .font(.caption.weight(.bold))
-                .foregroundStyle(Theme.amber)
+                .foregroundStyle(Theme.accent)
             Text(value)
                 .font(.headline)
+                .foregroundStyle(Theme.primaryText)
                 .lineLimit(3)
             Text(Freshness.label(lastUpdated: snapshot.lastUpdated, now: Date(), timeZone: StarbaseSite.timeZone))
                 .font(.caption)
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(Theme.quiet)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
