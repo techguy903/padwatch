@@ -89,4 +89,4 @@ Siri Remote: Select on Watch Live plays. Menu leaves the player, then leaves Hom
 
 ## Export
 
-`docs/ExportOptions.plist.template` is the App Store Connect export plist (`method` = `app-store-connect`, `signingStyle` = `automatic`). Replace `YOUR_APPLE_TEAM_ID` with the paid Apple Developer Team ID before `xcodebuild -exportArchive`. Signing stays off in the committed project so the simulator build remains unsigned.
+`docs/ExportOptions.plist.template` is the App Store Connect export plist (`method` = `app-store-connect`, `signingStyle` = `automatic`). Replace `YOUR_APPLE_TEAM_ID` with the paid Apple Developer Team ID before `xcodebuild -exportArchive`. The committed project uses automatic signing and leaves the development team unset so each developer selects their own team in Xcode.
