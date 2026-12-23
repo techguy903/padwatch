@@ -68,7 +68,7 @@ final class PadWatchUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let nowPlaying = app.staticTexts["player.nowPlaying"]
         XCTAssertTrue(nowPlaying.waitForExistence(timeout: 5))
-        XCTAssertTrue(nowPlaying.label.contains("Public Media Playlist"))
+        XCTAssertTrue(nowPlaying.label.contains("NASA+"))
 
         XCUIRemote.shared.press(.up)
         let switcher = app.descendants(matching: .any)["player.switcher"]

@@ -21,6 +21,7 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
     public var windSpeedMPH: Double?
     public var windGustMPH: Double?
     public var windDirectionDegrees: Double?
+    public var humidityPercent: Double?
     public var alerts: [WeatherAlert]
     public var observedAt: Date?
 
@@ -31,6 +32,7 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
         windSpeedMPH: Double? = nil,
         windGustMPH: Double? = nil,
         windDirectionDegrees: Double? = nil,
+        humidityPercent: Double? = nil,
         alerts: [WeatherAlert] = [],
         observedAt: Date? = nil
     ) {
@@ -40,6 +42,7 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
         self.windSpeedMPH = windSpeedMPH
         self.windGustMPH = windGustMPH
         self.windDirectionDegrees = windDirectionDegrees
+        self.humidityPercent = humidityPercent
         self.alerts = alerts
         self.observedAt = observedAt
     }
@@ -53,6 +56,20 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
             return "\(direction) \(speed)\(gust)"
         }
         return "\(speed)\(gust)"
+    }
+
+    public var temperatureHeadline: String {
+        guard let temperatureFahrenheit else { return "Temperature unavailable" }
+        return String(format: "%.0f°F", temperatureFahrenheit)
+    }
+
+    public var conditionLine: String {
+        summary.isEmpty ? "Condition unavailable" : summary
+    }
+
+    public var humidityLine: String {
+        guard let humidityPercent else { return "Humidity unavailable" }
+        return String(format: "Humidity %.0f%%", humidityPercent)
     }
 
     public var temperatureLine: String {

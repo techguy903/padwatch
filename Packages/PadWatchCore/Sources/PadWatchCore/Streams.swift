@@ -80,6 +80,72 @@ public enum StreamURLPolicy {
         }
         return url
     }
+
+    /// Direct HTTPS HLS only. Rejects YouTube, insecure HTTP, and non-playlist URLs.
+    public static func discoveredHLS(_ url: URL?) -> URL? {
+        guard let allowed = directHLS(url) else { return nil }
+        let path = allowed.path.lowercased()
+        let absolute = allowed.absoluteString.lowercased()
+        guard path.contains(".m3u8") || absolute.contains(".m3u8") else { return nil }
+        return allowed
+    }
+
+    public static func discoveredHLS(from string: String?) -> URL? {
+        guard let string else { return nil }
+        return discoveredHLS(URL(string: string.trimmingCharacters(in: .whitespacesAndNewlines)))
+    }
+}
+
+public enum WebcastLink {
+    private static let broadcastPattern = try! NSRegularExpression(
+        pattern: #"(?:https?://)?(?:www\.)?(?:x|twitter)\.com/i/broadcasts/([A-Za-z0-9]+)"#,
+        options: [.caseInsensitive]
+    )
+    private static let hlsPattern = try! NSRegularExpression(
+        pattern: #"https://[^\s"'<>\\]+?\.m3u8(?:\?[^\s"'<>\\]*)?"#,
+        options: [.caseInsensitive]
+    )
+
+    public static func broadcastID(from raw: String?) -> String? {
+        guard let raw else { return nil }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        guard let match = broadcastPattern.firstMatch(in: text, options: [], range: range),
+              match.numberOfRanges > 1,
+              let idRange = Range(match.range(at: 1), in: text) else {
+            return nil
+        }
+        let identifier = String(text[idRange])
+        return identifier.isEmpty ? nil : identifier
+    }
+
+    public static func scan(_ text: String) -> (hlsURL: URL?, broadcastID: String?) {
+        (firstHLS(in: text), firstBroadcastID(in: text))
+    }
+
+    public static func firstHLS(in text: String) -> URL? {
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        let matches = hlsPattern.matches(in: text, options: [], range: range)
+        for match in matches {
+            guard let matchRange = Range(match.range, in: text) else { continue }
+            if let url = StreamURLPolicy.discoveredHLS(from: String(text[matchRange])) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    public static func firstBroadcastID(in text: String) -> String? {
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        guard let match = broadcastPattern.firstMatch(in: text, options: [], range: range),
+              match.numberOfRanges > 1,
+              let idRange = Range(match.range(at: 1), in: text) else {
+            return nil
+        }
+        let identifier = String(text[idRange])
+        return identifier.isEmpty ? nil : identifier
+    }
 }
 
 public enum StreamCatalog {

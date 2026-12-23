@@ -63,10 +63,61 @@ final class LaunchLibraryTests: XCTestCase {
         XCTAssertEqual(sooner.location, "Starbase, TX, USA")
         XCTAssertEqual(sooner.providerID, 121)
         XCTAssertFalse(sooner.webcastExpected)
+        XCTAssertNil(sooner.webcastHLSURL)
+        XCTAssertNil(sooner.webcastBroadcastID)
         let orbital = schedule.launches[1]
         XCTAssertEqual(orbital.status, .go)
         XCTAssertEqual(orbital.net, Fixture.date("2026-12-23T18:00:00Z"))
         XCTAssertEqual(orbital.windowEnd, Fixture.date("2026-12-23T19:00:00Z"))
+    }
+
+    func testParserReadsDetailedWebcastMetadataAndRejectsYouTube() throws {
+        let detailed = """
+        {
+          "results": [
+            {
+              "id": "sx-live",
+              "name": "Vehicle | Live Flight",
+              "net": "2026-12-22T20:00:00Z",
+              "status": {"id": 6, "name": "Launch in Flight", "abbrev": "In Flight"},
+              "launch_service_provider": {"id": 121, "name": "SpaceX"},
+              "mission": {"name": "Live Flight", "orbit": {"abbrev": "LEO"}},
+              "rocket": {"configuration": {"name": "Orbital Vehicle"}},
+              "pad": {"name": "Pad 2", "location": {"name": "Starbase, TX, USA"}},
+              "webcast_live": true,
+              "vid_urls": [
+                {"priority": 10, "source": "youtube.com", "url": "https://www.youtube.com/watch?v=abc", "live": true},
+                {"priority": 11, "source": "x.com", "url": "https://x.com/i/broadcasts/2YRrVkRznZoApm", "live": true},
+                {"priority": 12, "source": "hls", "url": "https://media.example.com/live/master.m3u8", "live": true},
+                {"priority": 1, "source": "http", "url": "http://media.example.com/insecure.m3u8", "live": true}
+              ]
+            },
+            {
+              "id": "sx-camel",
+              "name": "Camel Case",
+              "net": "2026-12-23T20:00:00Z",
+              "status": {"id": 1, "name": "Go", "abbrev": "Go"},
+              "launch_service_provider": {"id": 121, "name": "SpaceX"},
+              "mission": {"name": "Camel", "orbit": {"abbrev": "LEO"}},
+              "webcast_live": false,
+              "vidURLs": [
+                {"priority": 10, "url": "https://twitter.com/i/broadcasts/CamelCast1", "live": false}
+              ]
+            }
+          ]
+        }
+        """
+        let schedule = try LaunchLibraryParser.schedule(from: Fixture.data(detailed))
+        XCTAssertEqual(schedule.launches.map(\.id), ["sx-live", "sx-camel"])
+        let live = schedule.launches[0]
+        XCTAssertTrue(live.webcastExpected)
+        XCTAssertTrue(live.webcastStreamLive)
+        XCTAssertEqual(live.webcastHLSURL?.absoluteString, "https://media.example.com/live/master.m3u8")
+        XCTAssertEqual(live.webcastBroadcastID, "2YRrVkRznZoApm")
+        let camel = schedule.launches[1]
+        XCTAssertEqual(camel.webcastBroadcastID, "CamelCast1")
+        XCTAssertNil(camel.webcastHLSURL)
+        XCTAssertFalse(camel.hasLiveWebcastHint)
     }
 
     func testParserRejectsInvalidJSON() {
@@ -132,6 +183,7 @@ final class LaunchLibraryTests: XCTestCase {
         XCTAssertEqual(LaunchLibraryClient.freshTTL, 7 * 60)
         XCTAssertTrue(LaunchLibraryClient.upcomingURL.absoluteString.contains("ll.thespacedevs.com/2.3.0/launches/upcoming/"))
         XCTAssertTrue(LaunchLibraryClient.upcomingURL.absoluteString.contains("lsp__id=121"))
+        XCTAssertTrue(LaunchLibraryClient.upcomingURL.absoluteString.contains("mode=detailed"))
         XCTAssertGreaterThanOrEqual(LaunchLibraryClient.freshTTL, 5 * 60)
         XCTAssertLessThanOrEqual(LaunchLibraryClient.freshTTL, 10 * 60)
     }

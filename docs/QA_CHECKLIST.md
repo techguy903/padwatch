@@ -14,13 +14,13 @@ Locked checks before a TestFlight or App Store submission. A row is done only wh
 - [ ] Playback is in-app HLS only. There is no web view, no YouTube handoff, and no social-post scraping.
 - [ ] YouTube and non-`https` URLs are rejected and never become the current item.
 - [ ] `DefaultStreams.json` contains only URLs that were fetched in this change and returned HTTP 200 `#EXTM3U` with playable variant playlists. Empty slots stay `null`.
-- [ ] The NASA+ slot is the verified NASA+ linear master. Launch Broadcast and Public Media Playlist stay empty until a rights-cleared direct HLS URL is verified the same way.
+- [ ] The NASA+ slot is the verified NASA+ linear master. Launch Broadcast stays empty until a live direct HLS URL is discovered or a media key resolves.
 - [ ] An optional X API token stays in the Keychain and is sent only as an `Authorization` header for a configured media key.
 
 ## No-launch completeness (Guidelines 2.1 and 4.2)
 
 - [ ] Cold launch with no upcoming orbital flight still shows the countdown shell, the status pill, Watch Live, the streams shelf, and all four condition tiles.
-- [ ] Watch Live plays the bundled NASA+ HLS stream without any user-entered URL, including between launches.
+- [ ] Watch Live plays a live SpaceX direct HLS stream when one is discovered, otherwise the bundled NASA+ HLS stream, without any user-entered URL.
 - [ ] A failed, ended, or 15-second stalled stream replaces the spinner with the fallback slate. Switch to Backup is focused.
 - [ ] Switching streams, pinning the mini HUD, and returning Home still works when the schedule is empty.
 

@@ -4,13 +4,14 @@ import Foundation
 ///
 /// Fresh responses are cached for 7 minutes, inside the requested 5–10 minute window.
 /// An app that refreshes whenever the cache expires stays near 8–9 requests/hour,
-/// under the 15 request/hour free tier. Video and webcast URLs in the payload are ignored.
+/// under the 15 request/hour free tier. Detailed mode includes webcast metadata
+/// (`vid_urls` / `vidURLs` and `webcast_live`). YouTube and web-player URLs are ignored.
 public struct LaunchLibraryClient: Sendable {
-    public static let cacheKey = "ll2.upcoming.spacex.normal.v1"
+    public static let cacheKey = "ll2.upcoming.spacex.detailed.v2"
     /// 7 minutes. Stays inside the 5–10 minute cache window.
     public static let freshTTL: TimeInterval = 7 * 60
     public static let upcomingURL = URLLiteral.make(
-        "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?mode=normal&limit=25&lsp__id=121"
+        "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?mode=detailed&limit=25&lsp__id=121"
     )
 
     public var http: any HTTPFetching
@@ -79,6 +80,8 @@ private struct LL2LaunchDTO: Decodable {
     var rocket: LL2RocketDTO?
     var pad: LL2PadDTO?
     var webcastLive: Bool?
+    var vidURLs: [LL2VideoDTO]?
+    var vidUrls: [LL2VideoDTO]?
 
     enum CodingKeys: String, CodingKey {
         case id, name, net, status, mission, rocket, pad
@@ -86,10 +89,14 @@ private struct LL2LaunchDTO: Decodable {
         case windowEnd = "window_end"
         case launchServiceProvider = "launch_service_provider"
         case webcastLive = "webcast_live"
+        case vidURLs
+        case vidUrls = "vid_urls"
     }
 
     var launch: Launch {
-        Launch(
+        let videos = vidURLs ?? vidUrls ?? []
+        let discovered = LaunchLibraryParser.webcast(from: videos)
+        return Launch(
             id: id,
             name: name,
             provider: launchServiceProvider?.name ?? "",
@@ -103,9 +110,44 @@ private struct LL2LaunchDTO: Decodable {
             windowStart: windowStart.flatMap(FeedCoding.date(from:)),
             windowEnd: windowEnd.flatMap(FeedCoding.date(from:)),
             status: LaunchStatus.from(id: status?.id, abbrev: status?.abbrev, name: status?.name),
-            webcastExpected: webcastLive ?? false
+            webcastExpected: webcastLive ?? false,
+            webcastHLSURL: discovered.hlsURL,
+            webcastBroadcastID: discovered.broadcastID,
+            webcastStreamLive: discovered.live
         )
     }
+}
+
+extension LaunchLibraryParser {
+    static func webcast(from videos: [LL2VideoDTO]) -> (hlsURL: URL?, broadcastID: String?, live: Bool) {
+        let ranked = videos.sorted { lhs, rhs in
+            let leftLive = lhs.live == true
+            let rightLive = rhs.live == true
+            if leftLive != rightLive { return leftLive && !rightLive }
+            return (lhs.priority ?? 0) > (rhs.priority ?? 0)
+        }
+        var hlsURL: URL?
+        var broadcastID: String?
+        var live = false
+        for video in ranked {
+            if video.live == true { live = true }
+            guard let raw = video.url?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { continue }
+            if hlsURL == nil, let hls = StreamURLPolicy.discoveredHLS(from: raw) {
+                hlsURL = hls
+            }
+            if broadcastID == nil, let identifier = WebcastLink.broadcastID(from: raw) {
+                broadcastID = identifier
+            }
+        }
+        return (hlsURL, broadcastID, live)
+    }
+}
+
+struct LL2VideoDTO: Decodable {
+    var url: String?
+    var live: Bool?
+    var priority: Int?
+    var source: String?
 }
 
 private struct LL2StatusDTO: Decodable {

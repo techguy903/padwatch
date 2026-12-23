@@ -11,16 +11,6 @@
       "initiallyLive": false
     },
     {
-      "id": "public-media",
-      "title": "Public Media Playlist",
-      "subtitle": "Direct public HLS playlist",
-      "provider": "publicPlaylist",
-      "hlsURL": null,
-      "replayOrStandbyURL": null,
-      "mediaKey": null,
-      "initiallyLive": false
-    },
-    {
       "id": "nasa-plus",
       "title": "NASA+",
       "subtitle": "Official public HLS",

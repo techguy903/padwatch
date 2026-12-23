@@ -35,7 +35,7 @@ PadWatch is an unofficial Apple TV app for a launch countdown, direct video, and
 
 PadWatch is not affiliated with, endorsed by, or sponsored by SpaceX. It does not use SpaceX logos. Names that appear on the countdown come from a public schedule and are shown as data, not as this app's brand.
 
-Watch a large countdown and a GO, HOLD, or SCRUBBED status. Watch Live plays a bundled public NASA+ live HLS stream inside the app, so there is a picture between launches with no account and no setup. Two other stream slots ship empty until you add your own direct https HLS address.
+Watch a large countdown and a GO, HOLD, or SCRUBBED status. Watch Live plays a live launch broadcast when a direct https HLS address is discovered, otherwise a bundled public NASA+ live HLS stream, so there is a picture between launches with no account and no setup.
 
 Four condition tiles refresh on their own: surface weather, upper-level winds, beach and road status, and nearby airspace notices. A failed refresh keeps that tile's last good value and does not clear the others.
 
@@ -76,11 +76,11 @@ Watch Live uses a public NASA+ HLS live playlist bundled in the app (Packages/Pa
 
 https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8
 
-That stream is a free public HLS master. The reviewer does not need an account, a token, or a special network entitlement beyond ordinary https. Launch Broadcast and Public Media Playlist ship with a null URL and stay idle until someone adds a direct https HLS address or a media key.
+That stream is a free public HLS master. The reviewer does not need an account, a token, or a special network entitlement beyond ordinary https. Launch Broadcast ships with a null URL and stays on standby until a live direct https HLS address is discovered or a media key resolves. Watch Live then prefers that live launch stream; otherwise it plays NASA+.
 
-Optional X API bearer token: Settings → X API bearer token. It is stored only in the Apple TV Keychain and is sent only as an Authorization header to https://api.x.com/1.1/live_video_stream/status/{mediaKey}.json when a catalog entry has a media key. Leave the field empty. NASA+ playback does not use it.
+Optional X API bearer token: Settings → X API bearer token. It is stored only in the Apple TV Keychain and is sent only as an Authorization header to https://api.x.com/1.1/live_video_stream/status/{mediaKey}.json when a catalog entry has a media key or discovery finds an X broadcast id. Leave the field empty. NASA+ playback does not use it.
 
-Other network calls are free public feeds, each cached on its own: Launch Library 2 (ll.thespacedevs.com) for the countdown, api.weather.gov, api.open-meteo.com, the beach and road page at starbase.texas.gov, and the FAA TFR list at tfr.faa.gov. The app does not call a paid API.
+Other network calls are free public feeds, each cached on its own: Launch Library 2 (ll.thespacedevs.com) for the countdown and webcast metadata, api.weather.gov, api.open-meteo.com, the beach and road page at starbase.texas.gov, the FAA TFR list at tfr.faa.gov, and SpaceX public launch webcast metadata. The app does not call a paid API.
 
 There is no WKWebView, no YouTube redirect, and no scraping of social posts. YouTube and non-https URLs are rejected. There are no ads, no analytics, and no tracking. Encryption is standard HTTPS only. ITSAppUsesNonExemptEncryption is false (the app does not use non-exempt encryption).
 
