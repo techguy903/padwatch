@@ -26,6 +26,7 @@ Packages/PadWatchCore/      Swift package, macOS 14 and tvOS 17
 - `StreamSource` and `StreamFallbackStateMachine`: `liveHLS` → `replayOrStandby` → `countdownSlate`.
 - The built-in catalog has two slots: Launch Broadcast and NASA+. YouTube and non-https URLs are rejected. The NASA+ slot ships the verified NASA+ linear master (`NASAPrime` / `NASAPlus`). Launch Broadcast stays on standby until a live direct HLS URL is discovered, a media key resolves, or the hosted catalog publishes a direct `.m3u8`. `StreamProvider.publicPlaylist` remains for custom remote catalogs.
 - Out of the box, every Apple TV fetches the hosted catalog at `https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json` (`catalog/streams.json` in this repo, same `entries` shape as `DefaultStreams.json`). The catalog is cached for 60 seconds and refreshed on launch, on return to the foreground, and every 75 seconds while the app is active, so a Home-screen SpaceX card can flip from `STANDBY` to `LIVE` after `catalog/streams.json` is updated with a live `.m3u8` and `initiallyLive: true`. A direct HTTPS `.m3u8` on `launch-broadcast` plays without an X API bearer token. If the remote catalog is unreachable, PadWatch keeps the last cached catalog, then falls back to bundled `DefaultStreams.json`. A previously saved `https` JSON catalog override still replaces the hosted URL.
+- Native NASA+ live events are published separately at `catalog/nasa-plus.json` (hosted default `https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/nasa-plus.json`). `scripts/sync_nasa_plus_catalog.py` polls `https://plus.nasa.gov/wp-json/wp/v2/scheduled_video`, keeps `scheduled_video` posts linked on `plus.nasa.gov`, drops YouTube-only rows, and writes the same `entries` shape plus optional `scheduledStartISO8601` / `description` / `sourceURL`. Run it from a scheduled routine; this repo does not use GitHub Actions for the sync.
 - Live SpaceX discovery checks the hero launch webcast metadata, then `https://www.spacex.com/launches/` and the public webcast JSON that page loads. A discovered X broadcast id is resolved through the official API when a Keychain token is saved. Watch Live prefers a live Launch Broadcast, then NASA+. With no live SpaceX HLS, Launch Broadcast stays on standby and Watch Live falls through to NASA+.
 - Optional X API bearer token in the Keychain (`KeychainTokenStore`). It is sent only as an `Authorization` header to `https://api.x.com/1.1/live_video_stream/status/{mediaKey}.json` when a catalog entry has a media key or discovery finds an X broadcast id. The token is not logged. About no longer shows a token field.
 
@@ -38,6 +39,8 @@ Home content is inset by the tvOS overscan margins, 90 pt horizontal and 60 pt v
 The Xcode project is generated from `project.yml` with XcodeGen and checked in, so `xcodebuild` does not need a generate step. Signing is off for the simulator.
 
 ```sh
+python3 scripts/sync_nasa_plus_catalog.py
+
 cd Packages/PadWatchCore
 swift test
 

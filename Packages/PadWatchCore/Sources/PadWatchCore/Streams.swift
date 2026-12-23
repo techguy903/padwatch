@@ -48,6 +48,11 @@ public struct StreamCatalogEntry: Codable, Equatable, Identifiable, Sendable {
     public var replayOrStandbyURL: URL?
     public var mediaKey: String?
     public var initiallyLive: Bool
+    /// Optional NASA+ schedule metadata. Older catalogs omit these keys.
+    public var scheduledStartISO8601: String?
+    public var scheduledEndISO8601: String?
+    public var description: String?
+    public var sourceURL: URL?
 
     public init(
         id: String,
@@ -57,7 +62,11 @@ public struct StreamCatalogEntry: Codable, Equatable, Identifiable, Sendable {
         hlsURL: URL? = nil,
         replayOrStandbyURL: URL? = nil,
         mediaKey: String? = nil,
-        initiallyLive: Bool = false
+        initiallyLive: Bool = false,
+        scheduledStartISO8601: String? = nil,
+        scheduledEndISO8601: String? = nil,
+        description: String? = nil,
+        sourceURL: URL? = nil
     ) {
         self.id = id
         self.title = title
@@ -67,6 +76,26 @@ public struct StreamCatalogEntry: Codable, Equatable, Identifiable, Sendable {
         self.replayOrStandbyURL = replayOrStandbyURL
         self.mediaKey = mediaKey
         self.initiallyLive = initiallyLive
+        self.scheduledStartISO8601 = scheduledStartISO8601
+        self.scheduledEndISO8601 = scheduledEndISO8601
+        self.description = description
+        self.sourceURL = sourceURL
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
+        provider = try container.decode(StreamProvider.self, forKey: .provider)
+        hlsURL = try container.decodeIfPresent(URL.self, forKey: .hlsURL)
+        replayOrStandbyURL = try container.decodeIfPresent(URL.self, forKey: .replayOrStandbyURL)
+        mediaKey = try container.decodeIfPresent(String.self, forKey: .mediaKey)
+        initiallyLive = try container.decodeIfPresent(Bool.self, forKey: .initiallyLive) ?? false
+        scheduledStartISO8601 = try container.decodeIfPresent(String.self, forKey: .scheduledStartISO8601)
+        scheduledEndISO8601 = try container.decodeIfPresent(String.self, forKey: .scheduledEndISO8601)
+        description = try container.decodeIfPresent(String.self, forKey: .description)
+        sourceURL = try container.decodeIfPresent(URL.self, forKey: .sourceURL)
     }
 }
 

@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "id": "nasa-plus-u-s-spacewalk-102",
+      "title": "U.S. Spacewalk 102",
+      "subtitle": "NASA+ · 2026-12-24T11:00:00Z",
+      "provider": "nasaPlus",
+      "hlsURL": "https://ntv1.akamaized.net/hls/live/2004905/spwalk122426/master.m3u8",
+      "replayOrStandbyURL": null,
+      "mediaKey": null,
+      "initiallyLive": false,
+      "scheduledStartISO8601": "2026-12-24T11:00:00Z",
+      "scheduledEndISO8601": "2026-12-24T20:30:00Z",
+      "description": "On Thursday, Dec 24, NASA astronauts will step outside the International Space Station to complete station upgrades. The spacewalk is scheduled to begin at 7:30 a.m. EDT and last about six and a half hours.",
+      "sourceURL": "https://plus.nasa.gov/scheduled-video/u-s-spacewalk-102/"
+    },
+    {
+      "id": "nasa-plus-u-s-spacewalk-103",
+      "title": "U.S. Spacewalk 103",
+      "subtitle": "NASA+ · 2026-12-26T10:30:00Z",
+      "provider": "nasaPlus",
+      "hlsURL": null,
+      "replayOrStandbyURL": null,
+      "mediaKey": null,
+      "initiallyLive": false,
+      "scheduledStartISO8601": "2026-12-26T10:30:00Z",
+      "scheduledEndISO8601": "2026-12-26T20:30:00Z",
+      "description": null,
+      "sourceURL": "https://plus.nasa.gov/scheduled-video/u-s-spacewalk-103/"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+[
+  {
+    "id": 7451,
+    "slug": "u-s-spacewalk-102",
+    "type": "scheduled_video",
+    "link": "https://plus.nasa.gov/scheduled-video/u-s-spacewalk-102/",
+    "title": { "rendered": "U.S. Spacewalk 102" },
+    "content": { "rendered": "<p>On Thursday, Dec 24, NASA astronauts will step outside the International Space Station.</p>" },
+    "meta": {
+      "youtube-url": "",
+      "video-url": "https://ntv1.akamaized.net/hls/live/2004905/spwalk122426/master.m3u8",
+      "first_aired_date": "1798110000",
+      "end_aired_date": "1798144200"
+    }
+  },
+  {
+    "id": 7453,
+    "slug": "u-s-spacewalk-103",
+    "type": "scheduled_video",
+    "link": "https://plus.nasa.gov/scheduled-video/u-s-spacewalk-103/",
+    "title": { "rendered": "U.S. Spacewalk 103" },
+    "content": { "rendered": "" },
+    "meta": {
+      "youtube-url": "",
+      "video-url": "",
+      "first_aired_date": "1798281000",
+      "end_aired_date": "1798317000"
+    }
+  },
+  {
+    "id": 7436,
+    "slug": "nasas-spacex-crew-13-dragon-spacecraft-port-relocation",
+    "type": "scheduled_video",
+    "link": "https://plus.nasa.gov/scheduled-video/nasas-spacex-crew-13-dragon-spacecraft-port-relocation/",
+    "title": { "rendered": "NASA&#8217;s SpaceX Crew-13 Dragon Spacecraft Port Relocation" },
+    "content": { "rendered": "<p>Port relocation coverage.</p>" },
+    "meta": {
+      "youtube-url": "https://youtube.com/live/R19FrlmQu7I",
+      "video-url": "https://ntv1.akamaized.net/hls/live/2004905/spacex122126/master.m3u8",
+      "first_aired_date": "1797850800",
+      "end_aired_date": "1797855720"
+    }
+  },
+  {
+    "id": 9001,
+    "slug": "artemis-iii-youtube-only",
+    "type": "scheduled_video",
+    "link": "https://plus.nasa.gov/scheduled-video/artemis-iii-youtube-only/",
+    "title": { "rendered": "Artemis III SLS rollout" },
+    "content": { "rendered": "<p>YouTube-only coverage.</p>" },
+    "meta": {
+      "youtube-url": "https://www.youtube.com/@NASA/streams",
+      "video-url": "",
+      "first_aired_date": "1798441200",
+      "end_aired_date": "1798452000"
+    }
+  },
+  {
+    "id": 9002,
+    "slug": "youtube-watch-page",
+    "type": "scheduled_video",
+    "link": "https://www.youtube.com/watch?v=abc123",
+    "title": { "rendered": "YouTube watch page event" },
+    "content": { "rendered": "" },
+    "meta": {
+      "youtube-url": "https://youtu.be/abc123",
+      "video-url": "https://www.youtube.com/watch?v=abc123",
+      "first_aired_date": "1798441200",
+      "end_aired_date": "1798452000"
+    }
+  }
+]
