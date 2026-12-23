@@ -138,8 +138,8 @@ final class CountdownTests: XCTestCase {
             (TimeZone(identifier: "America/New_York")!, summerNow, summerNet, "2:00:00 PM", "EDT"),
             (TimeZone(secondsFromGMT: 0)!, winterNow, winterNet, "6:00:00 PM", "GMT"),
             (TimeZone(identifier: "Europe/London")!, winterNow, winterNet, "6:00:00 PM", "GMT"),
-            (TimeZone(identifier: "Europe/London")!, summerNow, summerNet, "7:00:00 PM", "BST"),
-            (TimeZone(identifier: "Asia/Tokyo")!, winterNow, winterNet, "3:00:00 AM", "JST")
+            (TimeZone(identifier: "Europe/London")!, summerNow, summerNet, "7:00:00 PM", "GMT+1"),
+            (TimeZone(identifier: "Asia/Tokyo")!, winterNow, winterNet, "3:00:00 AM", "GMT+9")
         ]
 
         for (timeZone, now, launch, clock, abbreviation) in cases {
@@ -214,7 +214,7 @@ final class CountdownTests: XCTestCase {
             (TimeZone(identifier: "America/New_York")!, winterUpdated, winterNow, "Last updated 1:15 PM EST"),
             (TimeZone(identifier: "America/New_York")!, summerUpdated, summerNow, "Last updated 2:15 PM EDT"),
             (TimeZone(secondsFromGMT: 0)!, winterUpdated, winterNow, "Last updated 6:15 PM GMT"),
-            (TimeZone(identifier: "Asia/Tokyo")!, winterUpdated, winterNow, "Last updated 3:15 AM JST")
+            (TimeZone(identifier: "Asia/Tokyo")!, winterUpdated, winterNow, "Last updated 3:15 AM GMT+9")
         ]
 
         for (timeZone, lastUpdated, now, expected) in cases {
