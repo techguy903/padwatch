@@ -15,14 +15,18 @@ final class AppModel: ObservableObject {
     /// Default hosted catalog. Used whenever no custom override is stored.
     static let defaultRemoteCatalogURL = StreamCatalog.defaultRemoteCatalogURLString
     /// Foreground poll so a Home-screen SpaceX card can flip from STANDBY to LIVE.
-    static let streamRefreshInterval: TimeInterval = 75
+    static let streamRefreshInterval: TimeInterval = ForegroundRefreshPolicy.streamRefreshInterval
+    /// Foreground poll for Starbase Conditions and the SpaceX launch schedule.
+    static let conditionsRefreshInterval: TimeInterval = ForegroundRefreshPolicy.conditionsRefreshInterval
 
     private let backend: Backend?
     private let clock: @Sendable () -> Date
     private let fixture: Bool
     private var ticker: Timer?
     private var streamTicker: Timer?
+    private var conditionsTicker: Timer?
     private var streamsRefreshInFlight = false
+    private let conditionsRefreshGate = RefreshGate()
     private let calculator = CountdownCalculator()
 
     private struct Backend {
@@ -179,24 +183,50 @@ final class AppModel: ObservableObject {
     func start() {
         startTicker()
         startStreamTicker()
+        startConditionsTicker()
         Task { await refresh() }
+    }
+
+    /// Resume stream, conditions, and schedule polling when the Apple TV returns to the foreground.
+    func resumePolling() {
+        guard !fixture else { return }
+        startStreamTicker()
+        startConditionsTicker()
+        Task { await refreshStreams() }
+        Task { await refreshConditionsAndLaunches() }
+    }
+
+    /// Pause foreground stream, conditions, and schedule polls while the app is inactive.
+    func pausePolling() {
+        streamTicker?.invalidate()
+        streamTicker = nil
+        conditionsTicker?.invalidate()
+        conditionsTicker = nil
     }
 
     /// Resume stream polling when the Apple TV returns to the foreground.
     func handleBecameActive() {
-        guard !fixture else { return }
-        startStreamTicker()
-        Task { await refreshStreams() }
+        resumePolling()
     }
 
     /// Pause the launch-day stream poll while the app is inactive.
     func handleBecameInactive() {
-        streamTicker?.invalidate()
-        streamTicker = nil
+        pausePolling()
     }
 
     func refresh() async {
+        await refreshConditionsAndLaunches()
+        await refreshStreams()
+    }
+
+    /// Reloads Starbase Conditions and the SpaceX launch schedule.
+    /// Overlapping calls return immediately so a 5-minute tick and a foreground
+    /// resume cannot stack. Cache TTLs still skip the network on a quick app switch.
+    func refreshConditionsAndLaunches() async {
         guard let backend, !fixture else { return }
+        guard conditionsRefreshGate.begin() else { return }
+        defer { conditionsRefreshGate.end() }
+
         let launchClient = LaunchLibraryClient(http: backend.http, cache: backend.cache, now: clock)
         if let cached = launchClient.cached() {
             apply(schedule: cached)
@@ -206,7 +236,6 @@ final class AppModel: ObservableObject {
         let starbase = makeStarbaseClient(backend)
         conditions = merging(cached: starbase.cached(), into: conditions)
         conditions = await starbase.load()
-        await refreshStreams()
     }
 
     func refreshStreams() async {
@@ -297,6 +326,18 @@ final class AppModel: ObservableObject {
         }
         RunLoop.main.add(timer, forMode: .common)
         streamTicker = timer
+    }
+
+    private func startConditionsTicker() {
+        guard !fixture else { return }
+        conditionsTicker?.invalidate()
+        let timer = Timer(timeInterval: Self.conditionsRefreshInterval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                await self?.refreshConditionsAndLaunches()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        conditionsTicker = timer
     }
 
     private func tick() {

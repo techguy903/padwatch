@@ -13,9 +13,9 @@ struct PadWatchApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
-                        model.handleBecameActive()
+                        model.resumePolling()
                     case .inactive, .background:
-                        model.handleBecameInactive()
+                        model.pausePolling()
                     @unknown default:
                         break
                     }
