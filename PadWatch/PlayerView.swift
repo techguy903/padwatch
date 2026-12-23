@@ -121,7 +121,7 @@ struct PlayerView: View {
                 .font(.title3)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
-            Text(nowPlaying)
+            Text(statusLabel)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.primaryText)
                 .accessibilityIdentifier("player.nowPlaying")
@@ -174,12 +174,13 @@ struct PlayerView: View {
                             .accessibilityIdentifier("player.stream.\(stream.id)")
                         }
                     }
-                    .padding(.vertical, 14)
-                    .padding(.horizontal, 12)
+                    .padding(.vertical, 20)
+                    .padding(.horizontal, 16)
                 }
+                .scrollClipDisabled()
             }
             .padding(.horizontal, 28)
-            .padding(.vertical, 18)
+            .padding(.vertical, 20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .liquidGlassCard(cornerRadius: 28)
             .padding(.horizontal, TVOverscan.horizontal)
@@ -258,9 +259,8 @@ struct PlayerView: View {
         }
     }
 
-    private var nowPlaying: String {
-        let title = model.machine.current?.title ?? "No stream"
-        return "Now playing: \(title)"
+    private var statusLabel: String {
+        PlayerStatusCopy.label(phase: model.machine.phase, title: model.machine.current?.title)
     }
 
     private var slateReason: String {

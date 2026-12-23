@@ -55,7 +55,7 @@ final class PadWatchUITests: XCTestCase {
         let slate = app.descendants(matching: .any)["player.fallbackSlate"]
         XCTAssertTrue(slate.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["player.switchToBackup"].exists)
-        XCTAssertTrue(app.staticTexts["player.nowPlaying"].label.contains("SpaceX"))
+        XCTAssertEqual(app.staticTexts["player.nowPlaying"].label, "Standing by: SpaceX")
     }
 
     func testSwitchToBackupChangesStreamAndMenuReturnsHome() {
@@ -68,7 +68,7 @@ final class PadWatchUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let nowPlaying = app.staticTexts["player.nowPlaying"]
         XCTAssertTrue(nowPlaying.waitForExistence(timeout: 5))
-        XCTAssertTrue(nowPlaying.label.contains("NASA+"))
+        XCTAssertEqual(nowPlaying.label, "Standing by: NASA+")
 
         XCUIRemote.shared.press(.up)
         let switcher = app.descendants(matching: .any)["player.switcher"]
