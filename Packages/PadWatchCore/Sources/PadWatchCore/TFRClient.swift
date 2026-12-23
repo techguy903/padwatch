@@ -2,7 +2,7 @@ import Foundation
 
 public struct TFRClient: Sendable {
     public static let cacheKey = "faa.tfr.starbase.v1"
-    public static let freshTTL: TimeInterval = 10 * 60
+    public static let freshTTL: TimeInterval = 5 * 60
     public static let listURL = URLLiteral.make("https://tfr.faa.gov/tfrapi/getTfrList")
 
     public var http: any HTTPFetching
@@ -29,8 +29,12 @@ public struct TFRClient: Sendable {
         RevalidatingLoader(cache: cache, now: now).cached(key: Self.cacheKey, ttl: freshTTL)
     }
 
-    public func load() async -> FeedSnapshot<AirspaceStatus> {
-        await RevalidatingLoader(cache: cache, now: now).load(key: Self.cacheKey, ttl: freshTTL) {
+    public func load(forceRevalidate: Bool = false) async -> FeedSnapshot<AirspaceStatus> {
+        await RevalidatingLoader(cache: cache, now: now).load(
+            key: Self.cacheKey,
+            ttl: freshTTL,
+            forceRevalidate: forceRevalidate
+        ) {
             var request = URLRequest(url: listURL)
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             let (data, response) = try await http.data(for: request)

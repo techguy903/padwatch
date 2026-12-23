@@ -234,9 +234,12 @@ public struct RevalidatingLoader: Sendable {
     public func load<T: Codable & Sendable>(
         key: String,
         ttl: TimeInterval,
+        forceRevalidate: Bool = false,
         fetch: () async throws -> T
     ) async -> FeedSnapshot<T> {
-        if let existing: FeedSnapshot<T> = cached(key: key, ttl: ttl), existing.state == .fresh {
+        if !forceRevalidate,
+           let existing: FeedSnapshot<T> = cached(key: key, ttl: ttl),
+           existing.state == .fresh {
             return existing
         }
         let existing: FeedSnapshot<T>? = cached(key: key, ttl: ttl)
