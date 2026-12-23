@@ -22,6 +22,7 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
     public var windGustMPH: Double?
     public var windDirectionDegrees: Double?
     public var humidityPercent: Double?
+    public var visibilityMiles: Double?
     public var alerts: [WeatherAlert]
     public var observedAt: Date?
 
@@ -33,6 +34,7 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
         windGustMPH: Double? = nil,
         windDirectionDegrees: Double? = nil,
         humidityPercent: Double? = nil,
+        visibilityMiles: Double? = nil,
         alerts: [WeatherAlert] = [],
         observedAt: Date? = nil
     ) {
@@ -43,6 +45,7 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
         self.windGustMPH = windGustMPH
         self.windDirectionDegrees = windDirectionDegrees
         self.humidityPercent = humidityPercent
+        self.visibilityMiles = visibilityMiles
         self.alerts = alerts
         self.observedAt = observedAt
     }
@@ -83,6 +86,24 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
         if alerts.isEmpty { return "No active alerts" }
         return alerts.map(\.event).joined(separator: ", ")
     }
+
+    public var visibilityHeadline: String {
+        guard let visibilityMiles else { return "Unavailable" }
+        if visibilityMiles >= 10 {
+            return String(format: "%.0f mi", visibilityMiles.rounded())
+        }
+        return String(format: "%.1f mi", visibilityMiles)
+    }
+
+    public var visibilityStatusLine: String {
+        guard let visibilityMiles else { return "NWS KBRO" }
+        switch visibilityMiles {
+        case 10...: return "Clear view"
+        case 6..<10: return "Good visibility"
+        case 3..<6: return "Reduced"
+        default: return "Low visibility"
+        }
+    }
 }
 
 public struct WindLevel: Codable, Equatable, Sendable, Identifiable {
@@ -101,7 +122,7 @@ public struct WindLevel: Codable, Equatable, Sendable, Identifiable {
     public var line: String {
         guard let speedKnots else { return "\(label) —" }
         let direction = directionDegrees.map { Compass.cardinal(degrees: $0) + " " } ?? ""
-        return "\(label) \(direction)\(String(format: "%.0f kt", speedKnots))"
+        return "\(label) \(direction)\(Units.wholeMilesPerHour(fromKnots: speedKnots)) mph"
     }
 }
 
@@ -129,8 +150,8 @@ public struct WindProfile: Codable, Equatable, Sendable {
     public var surfaceLine: String {
         guard let surfaceSpeedKnots else { return "Surface wind unavailable" }
         let direction = surfaceDirectionDegrees.map { Compass.cardinal(degrees: $0) + " " } ?? ""
-        let gust = surfaceGustKnots.map { String(format: " / %.0f kt gust", $0) } ?? ""
-        return "\(direction)\(String(format: "%.0f kt", surfaceSpeedKnots))\(gust)"
+        let gust = surfaceGustKnots.map { " / \(Units.wholeMilesPerHour(fromKnots: $0)) mph gust" } ?? ""
+        return "\(direction)\(Units.wholeMilesPerHour(fromKnots: surfaceSpeedKnots)) mph\(gust)"
     }
 }
 
@@ -176,10 +197,80 @@ public struct BeachAccess: Codable, Equatable, Sendable {
     }
 
     public var summaryLine: String {
-        if headline.isEmpty {
-            return "Beach \(beach.label.lowercased()) · Road \(road.label.lowercased())"
+        "Beach \(beach.label)"
+    }
+
+    public var roadLine: String {
+        switch road {
+        case .open: return "Hwy 4 Open"
+        case .closed: return "Hwy 4 Closed"
+        case .restricted: return "Hwy 4 Delayed"
+        case .unknown: return "Hwy 4 Unknown"
         }
-        return headline
+    }
+
+    public var compactWindowLine: String? {
+        guard let window = windows.first?.trimmingCharacters(in: .whitespacesAndNewlines), !window.isEmpty else {
+            return nil
+        }
+        return BeachWindowFormatter.compact(window)
+    }
+}
+
+enum BeachWindowFormatter {
+    static func compact(_ window: String) -> String {
+        let parts = window.components(separatedBy: " to ")
+        guard parts.count == 2,
+              let start = parse(parts[0]),
+              let end = parse(parts[1], fallbackDate: start.dateLabel) else {
+            return window
+                .replacingOccurrences(of: "Dec. ", with: "Dec ")
+                .replacingOccurrences(of: " to ", with: "–")
+        }
+        let startTime = compactTime(start.time)
+        let endTime = compactTime(end.time)
+        if start.dateLabel == end.dateLabel {
+            return "\(start.dateLabel), \(startTime)–\(endTime)"
+        }
+        return "\(start.dateLabel), \(startTime)–\(end.dateLabel), \(endTime)"
+    }
+
+    private struct Parsed {
+        var dateLabel: String
+        var time: String
+    }
+
+    private static func parse(_ raw: String, fallbackDate: String? = nil) -> Parsed? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tokens = trimmed.split(separator: " ").map(String.init)
+        guard tokens.count >= 2 else { return nil }
+        let period = tokens[tokens.count - 1].uppercased()
+        guard period == "AM" || period == "PM" else { return nil }
+        let time = "\(tokens[tokens.count - 2]) \(period)"
+        let dateTokens = Array(tokens.dropLast(2))
+        if dateTokens.isEmpty {
+            guard let fallbackDate else { return nil }
+            return Parsed(dateLabel: fallbackDate, time: time)
+        }
+        return Parsed(dateLabel: compactDate(dateTokens), time: time)
+    }
+
+    private static func compactDate(_ tokens: [String]) -> String {
+        if tokens.count == 1 { return tokens[0] }
+        let month = tokens[0].replacingOccurrences(of: ".", with: "")
+        let day = tokens[1].replacingOccurrences(of: ",", with: "")
+        return "\(month) \(day)"
+    }
+
+    private static func compactTime(_ time: String) -> String {
+        let parts = time.split(separator: " ")
+        guard parts.count == 2 else { return time }
+        let clock = String(parts[0])
+        let period = String(parts[1])
+        if clock.hasSuffix(":00") {
+            return "\(clock.dropLast(3)) \(period)"
+        }
+        return "\(clock) \(period)"
     }
 }
 

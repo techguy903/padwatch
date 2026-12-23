@@ -123,7 +123,7 @@ final class StreamAndTokenTests: XCTestCase {
     func testBundledCatalogHasTwoDirectFeeds() throws {
         let entries = try StreamCatalog.bundled()
         XCTAssertEqual(entries.map(\.id), ["launch-broadcast", "nasa-plus"])
-        XCTAssertEqual(entries.map(\.title), ["SpaceX", "NASA Plus"])
+        XCTAssertEqual(entries.map(\.title), ["SpaceX", "NASA+"])
         XCTAssertEqual(entries.map(\.subtitle), [nil, nil])
         XCTAssertEqual(entries.map(\.provider), [.xBroadcast, .nasaPlus])
         XCTAssertNil(entries[0].hlsURL)

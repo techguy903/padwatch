@@ -41,7 +41,7 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home.stream.launch-broadcast"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["home.stream.launch-broadcast"].label.contains("STANDBY"))
 
-        for name in ["surface", "winds", "beach", "airspace"] {
+        for name in ["surface", "winds", "beach", "visibility"] {
             let updated = app.staticTexts["home.condition.\(name).updated"]
             XCTAssertTrue(updated.waitForExistence(timeout: 3), name)
             XCTAssertTrue(updated.label.contains("Last updated"), updated.label)
@@ -68,7 +68,7 @@ final class PadWatchUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let nowPlaying = app.staticTexts["player.nowPlaying"]
         XCTAssertTrue(nowPlaying.waitForExistence(timeout: 5))
-        XCTAssertTrue(nowPlaying.label.contains("NASA Plus"))
+        XCTAssertTrue(nowPlaying.label.contains("NASA+"))
 
         XCUIRemote.shared.press(.up)
         let switcher = app.descendants(matching: .any)["player.switcher"]

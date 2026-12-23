@@ -43,6 +43,9 @@ final class StarbaseFeedTests: XCTestCase {
         XCTAssertEqual(weather.windLine, "E 9 mph")
         XCTAssertNil(weather.humidityPercent)
         XCTAssertEqual(weather.humidityLine, "Humidity unavailable")
+        XCTAssertNil(weather.visibilityMiles)
+        XCTAssertEqual(weather.visibilityHeadline, "Unavailable")
+        XCTAssertEqual(weather.visibilityStatusLine, "NWS KBRO")
         XCTAssertEqual(weather.temperatureHeadline, "78°F")
         XCTAssertEqual(weather.conditionLine, "Partly Cloudy")
         XCTAssertEqual(weather.alerts.map(\.event), ["Wind Advisory"])
@@ -90,6 +93,45 @@ final class StarbaseFeedTests: XCTestCase {
         let weather = try XCTUnwrap(snapshot.value)
         XCTAssertNil(weather.humidityPercent)
         XCTAssertEqual(weather.humidityLine, "Humidity unavailable")
+        XCTAssertNil(weather.visibilityMiles)
+        XCTAssertEqual(weather.visibilityHeadline, "Unavailable")
+        XCTAssertEqual(weather.visibilityStatusLine, "NWS KBRO")
+    }
+
+    func testNWSParsesVisibilityAtOrAboveTenMiles() async throws {
+        let weather = try await loadObservation("""
+        {"properties":{
+          "textDescription":"Clear",
+          "temperature":{"unitCode":"wmoUnit:degC","value":20},
+          "visibility":{"unitCode":"wmoUnit:m","value":16093.44}
+        }}
+        """)
+        XCTAssertEqual(weather.visibilityMiles ?? 0, 10, accuracy: 0.01)
+        XCTAssertEqual(weather.visibilityHeadline, "10 mi")
+        XCTAssertEqual(weather.visibilityStatusLine, "Clear view")
+    }
+
+    func testNWSParsesVisibilityBelowTenMiles() async throws {
+        let weather = try await loadObservation("""
+        {"properties":{
+          "textDescription":"Haze",
+          "temperature":{"unitCode":"wmoUnit:degC","value":20},
+          "visibility":{"unitCode":"wmoUnit:m","value":9977.9328}
+        }}
+        """)
+        XCTAssertEqual(weather.visibilityMiles ?? 0, 6.2, accuracy: 0.01)
+        XCTAssertEqual(weather.visibilityHeadline, "6.2 mi")
+        XCTAssertEqual(weather.visibilityStatusLine, "Good visibility")
+    }
+
+    func testNWSVisibilityStatusBandsAndNilFallback() {
+        XCTAssertEqual(SurfaceWeather(stationID: "KBRO", summary: "Clear", visibilityMiles: 10).visibilityStatusLine, "Clear view")
+        XCTAssertEqual(SurfaceWeather(stationID: "KBRO", summary: "Clear", visibilityMiles: 6.2).visibilityHeadline, "6.2 mi")
+        XCTAssertEqual(SurfaceWeather(stationID: "KBRO", summary: "Mist", visibilityMiles: 4).visibilityStatusLine, "Reduced")
+        XCTAssertEqual(SurfaceWeather(stationID: "KBRO", summary: "Fog", visibilityMiles: 2.4).visibilityHeadline, "2.4 mi")
+        XCTAssertEqual(SurfaceWeather(stationID: "KBRO", summary: "Fog", visibilityMiles: 2.4).visibilityStatusLine, "Low visibility")
+        XCTAssertEqual(SurfaceWeather(stationID: "KBRO", summary: "Clear").visibilityHeadline, "Unavailable")
+        XCTAssertEqual(SurfaceWeather(stationID: "KBRO", summary: "Clear").visibilityStatusLine, "NWS KBRO")
     }
 
     func testNWSFailureUsesCachedObservation() async throws {
@@ -135,7 +177,12 @@ final class StarbaseFeedTests: XCTestCase {
         XCTAssertEqual(profile.surfaceDirectionDegrees, 104)
         XCTAssertEqual(profile.upperLevels.map(\.id), ["1000", "850", "700", "500"])
         XCTAssertEqual(profile.upperLevels[0].speedKnots ?? 0, 2.7, accuracy: 0.01)
+        XCTAssertEqual(profile.surfaceLine, "E 6 mph / 7 mph gust")
+        XCTAssertEqual(profile.upperLevels[0].line, "1000 hPa S 3 mph")
+        XCTAssertEqual(profile.upperLevels[2].line, "700 hPa W 26 mph")
         XCTAssertEqual(profile.upperLevels[2].line.contains("700 hPa"), true)
+        XCTAssertFalse(profile.surfaceLine.contains("kt"))
+        XCTAssertFalse(profile.upperLevels[2].line.contains("kt"))
         XCTAssertTrue(OpenMeteoClient.forecastURL.absoluteString.contains("latitude=25.997"))
         XCTAssertTrue(OpenMeteoClient.forecastURL.absoluteString.contains("longitude=-97.157"))
         XCTAssertNotNil(profile.observedAt)
@@ -162,6 +209,9 @@ final class StarbaseFeedTests: XCTestCase {
         XCTAssertTrue(access.windows[0].contains("Dec. 21"))
         XCTAssertEqual(access.detail, "City order Order No. 2026-30")
         XCTAssertFalse(access.headline.lowercased().contains("offices"))
+        XCTAssertEqual(access.summaryLine, "Beach Closed")
+        XCTAssertEqual(access.roadLine, "Hwy 4 Open")
+        XCTAssertEqual(access.compactWindowLine, "Dec 21, 9:15 AM–9 PM")
     }
 
     func testBeachParserOpenAndRestrictedRoad() {
@@ -175,6 +225,22 @@ final class StarbaseFeedTests: XCTestCase {
         let access = BeachAccessParser.parse(html: Fixture.data(html))
         XCTAssertEqual(access.beach, .open)
         XCTAssertEqual(access.road, .restricted)
+        XCTAssertEqual(access.summaryLine, "Beach Open")
+        XCTAssertEqual(access.roadLine, "Hwy 4 Delayed")
+    }
+
+    func testBeachAccessFormattingHelpersStayConcise() {
+        XCTAssertEqual(BeachAccess(beach: .restricted, road: .closed, headline: "Boca Chica Beach is currently closed").summaryLine, "Beach Restricted")
+        XCTAssertEqual(BeachAccess(beach: .unknown, road: .unknown, headline: "").summaryLine, "Beach Unknown")
+        XCTAssertEqual(BeachAccess(beach: .closed, road: .closed, headline: "").roadLine, "Hwy 4 Closed")
+        XCTAssertEqual(
+            BeachAccess(beach: .closed, road: .open, headline: "", windows: ["Dec 23 7:00 AM to Dec 23 12:00 PM"]).compactWindowLine,
+            "Dec 23, 7 AM–12 PM"
+        )
+        XCTAssertEqual(
+            BeachAccess(beach: .closed, road: .open, headline: "", windows: ["Today 9:15 AM to 9:00 PM"]).compactWindowLine,
+            "Today, 9:15 AM–9 PM"
+        )
     }
 
     func testOfficeClosureAloneIsNotABeachClosure() {
@@ -295,5 +361,19 @@ final class StarbaseFeedTests: XCTestCase {
         XCTAssertEqual(Compass.cardinal(degrees: 359), "N")
         XCTAssertEqual(Units.fahrenheit(fromCelsius: 0), 32, accuracy: 0.001)
         XCTAssertEqual(Units.milesPerHour(value: 10, unitCode: "wmoUnit:km_h-1") ?? 0, 6.2137, accuracy: 0.001)
+        XCTAssertEqual(Units.milesPerHour(fromKnots: 1), 1.15078, accuracy: 0.000001)
+        XCTAssertEqual(Units.wholeMilesPerHour(fromKnots: 42), 48)
+        XCTAssertEqual(Units.statuteMiles(fromMeters: 1609.344), 1, accuracy: 0.000001)
+        XCTAssertEqual(Units.statuteMiles(value: 16093.44, unitCode: "wmoUnit:m") ?? 0, 10, accuracy: 0.0001)
+    }
+
+    private func loadObservation(_ observation: String) async throws -> SurfaceWeather {
+        let http = StubHTTP()
+        http.add(url: NWSClient.pointsURL, body: Fixture.data(#"{"properties":{"observationStations":"https://api.weather.gov/gridpoints/BRO/91,9/stations"}}"#))
+        http.add(matching: "/gridpoints/BRO/91,9/stations", body: Fixture.data(#"{"features":[{"properties":{"stationIdentifier":"KBRO"}}]}"#))
+        http.add(matching: "/stations/KBRO/observations/latest", body: Fixture.data(observation))
+        http.add(url: NWSClient.alertsURL, body: Fixture.data(#"{"features":[]}"#))
+        let snapshot = await NWSClient(http: http, cache: MemoryResponseCache()).load()
+        return try XCTUnwrap(snapshot.value)
     }
 }

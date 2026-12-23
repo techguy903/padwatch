@@ -97,6 +97,7 @@ final class AppModel: ObservableObject {
                     windSpeedMPH: 9,
                     windDirectionDegrees: 100,
                     humidityPercent: 64,
+                    visibilityMiles: 10,
                     alerts: []
                 ),
                 lastUpdated: now.addingTimeInterval(-120),
@@ -112,7 +113,7 @@ final class AppModel: ObservableObject {
                 message: nil
             ),
             beachAccess: FeedSnapshot(
-                value: BeachAccess(beach: .closed, road: .open, headline: "Beach closed · Road open", windows: ["Today 9:15 AM to 9:00 PM"]),
+                value: BeachAccess(beach: .closed, road: .open, headline: "Beach Closed", windows: ["Today 9:15 AM to 9:00 PM"]),
                 lastUpdated: now.addingTimeInterval(-120),
                 state: .fresh,
                 message: nil
@@ -128,7 +129,7 @@ final class AppModel: ObservableObject {
         )
         let streams = [
             StreamSource(id: "launch-broadcast", title: "SpaceX", subtitle: nil, provider: .xBroadcast, badge: .standby),
-            StreamSource(id: "nasa-plus", title: "NASA Plus", subtitle: nil, provider: .nasaPlus, badge: .standby)
+            StreamSource(id: "nasa-plus", title: "NASA+", subtitle: nil, provider: .nasaPlus, badge: .standby)
         ]
         model.streams = streams
         model.machine = StreamFallbackStateMachine(catalog: streams)

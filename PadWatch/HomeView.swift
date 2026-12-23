@@ -199,12 +199,12 @@ struct HomeView: View {
                     state: model.conditions.beachAccess.state
                 )
                 ConditionTile(
-                    identifier: "home.condition.airspace",
-                    title: "Airspace",
-                    value: model.conditions.airspace.value?.summary ?? tileFallback(model.conditions.airspace.state),
-                    lines: airspaceLines,
-                    snapshot: model.conditions.airspace.lastUpdated,
-                    state: model.conditions.airspace.state
+                    identifier: "home.condition.visibility",
+                    title: "Visibility",
+                    value: model.conditions.surface.value?.visibilityHeadline ?? tileFallback(model.conditions.surface.state),
+                    lines: visibilityLines,
+                    snapshot: model.conditions.surface.lastUpdated,
+                    state: model.conditions.surface.state
                 )
             }
         }
@@ -228,18 +228,16 @@ struct HomeView: View {
 
     private var beachLines: [String] {
         guard let access = model.conditions.beachAccess.value else { return [] }
-        var lines = ["Road \(access.road.label)"]
-        if let window = access.windows.first, !window.isEmpty {
+        var lines = [access.roadLine]
+        if let window = access.compactWindowLine {
             lines.append(window)
         }
         return lines
     }
 
-    private var airspaceLines: [String] {
-        guard let detail = model.conditions.airspace.value?.notices.first?.detail, !detail.isEmpty else {
-            return ["FAA TFR list"]
-        }
-        return [detail]
+    private var visibilityLines: [String] {
+        guard let weather = model.conditions.surface.value else { return ["NWS KBRO"] }
+        return [weather.visibilityStatusLine]
     }
 
     private func openPlayer(from origin: HomeFocus) {
@@ -278,13 +276,47 @@ struct StatusPill: View {
 
 struct StreamCard: View {
     var stream: StreamSource
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
+    private var isLive: Bool { stream.badge == .live }
 
     var body: some View {
-        Text(stream.title)
-            .font(.system(size: 28, weight: .bold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-            .frame(minWidth: 320, minHeight: 72)
+        HStack(spacing: 12) {
+            Text(stream.title)
+                .font(.system(size: 28, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(isLive ? Color(red: 0xEF / 255, green: 0x44 / 255, blue: 0x44 / 255) : Color.white.opacity(0.45))
+                    .frame(width: 8, height: 8)
+                    .opacity(isLive && pulse && !reduceMotion ? 0.45 : 1)
+                    .scaleEffect(isLive && pulse && !reduceMotion ? 0.86 : 1)
+                Text(isLive ? "LIVE" : "STANDBY")
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(.white)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.black.opacity(0.72), in: Capsule())
+        }
+        .frame(minWidth: 320, minHeight: 72)
+        .onAppear(perform: updatePulse)
+        .onChange(of: stream.badge) { _, _ in
+            updatePulse()
+        }
+    }
+
+    private func updatePulse() {
+        guard isLive, !reduceMotion else {
+            pulse = false
+            return
+        }
+        pulse = false
+        withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+            pulse = true
+        }
     }
 }
 
@@ -310,7 +342,7 @@ struct ConditionTile: View {
                 Text(line)
                     .font(.footnote)
                     .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.75)
             }
             Spacer(minLength: 0)

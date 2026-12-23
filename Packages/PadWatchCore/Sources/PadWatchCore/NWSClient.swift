@@ -123,6 +123,9 @@ public struct NWSClient: Sendable {
             },
             windDirectionDegrees: observation.windDirection?.value,
             humidityPercent: observation.relativeHumidity?.value,
+            visibilityMiles: observation.visibility.flatMap { quantity in
+                quantity.value.flatMap { Units.statuteMiles(value: $0, unitCode: quantity.unitCode) }
+            },
             alerts: alerts,
             observedAt: observation.timestamp.flatMap(FeedCoding.date(from:))
         )
@@ -166,6 +169,7 @@ private struct ObservationProperties: Decodable {
     var windGust: QuantityDTO?
     var windDirection: QuantityDTO?
     var relativeHumidity: QuantityDTO?
+    var visibility: QuantityDTO?
 }
 
 private struct AlertsDocument: Decodable {
