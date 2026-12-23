@@ -131,6 +131,7 @@ struct HomeView: View {
             .accessibilityIdentifier("home.settings")
             Spacer(minLength: 0)
         }
+        .padding(.vertical, 8)
     }
 
     private var watchLiveButton: some View {
@@ -168,7 +169,8 @@ struct HomeView: View {
                         .accessibilityLabel("\(stream.title), \(stream.badge.rawValue)")
                     }
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, 14)
+                .padding(.horizontal, 12)
             }
         }
     }

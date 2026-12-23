@@ -154,45 +154,120 @@ struct LiquidGlassCapsuleModifier: ViewModifier {
     }
 }
 
-struct LiquidGlassProminentButtonModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(tvOS 26.0, *) {
-            content
-                .buttonStyle(.glassProminent)
-                .tint(Theme.accent)
-        } else {
-            fallback(content)
-        }
-        #else
-        fallback(content)
-        #endif
+/// Custom tvOS button chrome. System `.glassProminent`, `.borderedProminent`,
+/// `.glass`, and `.card` styles paint a bright white focus fill that washes out
+/// white labels and the X Blue surface. This style keeps the fill and draws a
+/// border, glow, and slight scale when the control is focused.
+struct PadWatchButtonStyle: ButtonStyle {
+    enum Variant {
+        case prominent
+        case secondary
     }
 
-    private func fallback(_ content: Content) -> some View {
-        content
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.accent)
+    var variant: Variant
+    var cornerRadius: CGFloat = 18
+
+    func makeBody(configuration: Configuration) -> some View {
+        PadWatchButtonChrome(
+            configuration: configuration,
+            variant: variant,
+            cornerRadius: cornerRadius
+        )
     }
 }
 
-struct LiquidGlassSecondaryButtonModifier: ViewModifier {
+private struct PadWatchButtonChrome: View {
+    let configuration: ButtonStyle.Configuration
+    let variant: PadWatchButtonStyle.Variant
+    var cornerRadius: CGFloat
+    @Environment(\.isFocused) private var isFocused
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    }
+
+    private var labelColor: Color {
+        variant == .prominent ? Color.white : Theme.primaryText
+    }
+
+    private var unfocusedBorder: Color {
+        variant == .prominent ? Color.white.opacity(0.18) : Theme.stroke
+    }
+
+    private var scale: CGFloat {
+        if configuration.isPressed { return 0.97 }
+        return isFocused ? 1.04 : 1.0
+    }
+
+    var body: some View {
+        configuration.label
+            .foregroundStyle(labelColor)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .modifier(PadWatchButtonSurface(variant: variant, shape: shape))
+            .overlay {
+                shape.strokeBorder(
+                    isFocused ? Theme.primaryText : unfocusedBorder,
+                    lineWidth: isFocused ? 3 : 1
+                )
+            }
+            .contentShape(shape)
+            .shadow(
+                color: isFocused ? Theme.accent.opacity(0.65) : .clear,
+                radius: isFocused ? 16 : 0,
+                y: isFocused ? 4 : 0
+            )
+            .scaleEffect(scale)
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+    }
+}
+
+private struct PadWatchButtonSurface: ViewModifier {
+    var variant: PadWatchButtonStyle.Variant
+    var shape: RoundedRectangle
+
     func body(content: Content) -> some View {
+        switch variant {
+        case .prominent:
+            prominent(content)
+        case .secondary:
+            secondary(content)
+        }
+    }
+
+    @ViewBuilder
+    private func prominent(_ content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(tvOS 26.0, *) {
             content
-                .buttonStyle(.glass)
+                .background(Theme.accent.opacity(0.85), in: shape)
+                .glassEffect(.regular.tint(Theme.accent.opacity(0.85)), in: shape)
         } else {
-            fallback(content)
+            content
+                .background(Theme.accent, in: shape)
         }
         #else
-        fallback(content)
+        content
+            .background(Theme.accent, in: shape)
         #endif
     }
 
-    private func fallback(_ content: Content) -> some View {
+    @ViewBuilder
+    private func secondary(_ content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(tvOS 26.0, *) {
+            content
+                .background(Theme.card, in: shape)
+                .glassEffect(.regular.tint(Theme.card.opacity(0.5)), in: shape)
+        } else {
+            content
+                .background(Theme.card, in: shape)
+        }
+        #else
         content
-            .buttonStyle(.card)
+            .background(Theme.card, in: shape)
+        #endif
     }
 }
 
@@ -206,10 +281,10 @@ extension View {
     }
 
     func liquidGlassProminentButton() -> some View {
-        modifier(LiquidGlassProminentButtonModifier())
+        buttonStyle(PadWatchButtonStyle(variant: .prominent))
     }
 
     func liquidGlassSecondaryButton() -> some View {
-        modifier(LiquidGlassSecondaryButtonModifier())
+        buttonStyle(PadWatchButtonStyle(variant: .secondary))
     }
 }
