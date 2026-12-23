@@ -179,8 +179,9 @@ public enum WebcastLink {
 
 public enum StreamCatalog {
     /// Hosted catalog fetched by every Apple TV unless a custom override is stored.
+    /// The Cloudflare Worker serves this JSON with `Cache-Control: no-store, max-age=0`.
     public static let defaultRemoteCatalogURLString =
-        "https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json"
+        "https://padwatch-catalog.alexbeard903.workers.dev/streams.json"
 
     public static var defaultRemoteCatalogURL: URL {
         URLLiteral.make(defaultRemoteCatalogURLString)
@@ -228,6 +229,8 @@ public enum StreamCatalog {
 public struct StreamFeedClient: Sendable {
     public static let cacheKey = "streams.catalog.v1"
     /// Short enough that a launch-day catalog edit reaches a foreground Apple TV within about a minute.
+    /// Worker `Cache-Control: no-store, max-age=0` keeps intermediaries from serving a stale catalog;
+    /// this TTL is the on-device disk cache, and `forceRevalidate` still bypasses it.
     public static let freshTTL: TimeInterval = 60
 
     public var http: any HTTPFetching
@@ -258,7 +261,10 @@ public struct StreamFeedClient: Sendable {
         let snapshot: FeedSnapshot<[StreamCatalogEntry]> = await RevalidatingLoader(cache: cache, now: now)
             .load(key: Self.cacheKey, ttl: freshTTL, forceRevalidate: forceRevalidate) {
                 var request = URLRequest(url: remoteURL)
+                // Bypass URLSession's HTTP cache so Worker `no-store` responses are fetched live
+                // whenever the 60s disk TTL expires or a manual refresh asks to revalidate.
                 request.cachePolicy = .reloadIgnoringLocalCacheData
+                request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
                 let (data, response) = try await http.data(for: request)
                 let body = try HTTP.validate(response, data: data)
                 let entries = try StreamCatalog.entries(from: body)

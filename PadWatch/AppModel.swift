@@ -87,7 +87,7 @@ final class AppModel: ObservableObject {
         return model
     }
 
-    /// Custom `https` override when one is stored; otherwise the hosted GitHub catalog.
+    /// Custom `https` override when one is stored; otherwise the hosted Worker catalog.
     static func resolvedCatalogURL(stored: String?) -> String {
         let trimmed = stored?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if trimmed.isEmpty {

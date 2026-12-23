@@ -159,7 +159,11 @@ final class StreamAndTokenTests: XCTestCase {
         XCTAssertTrue(entries[1].initiallyLive)
         XCTAssertEqual(
             StreamCatalog.defaultRemoteCatalogURLString,
-            "https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json"
+            "https://padwatch-catalog.alexbeard903.workers.dev/streams.json"
+        )
+        XCTAssertEqual(
+            StreamCatalog.defaultRemoteCatalogURL.absoluteString,
+            StreamCatalog.defaultRemoteCatalogURLString
         )
         XCTAssertEqual(StreamFeedClient.freshTTL, 60)
     }
@@ -328,6 +332,71 @@ final class StreamAndTokenTests: XCTestCase {
         XCTAssertEqual(cached.map(\.id), ["launch-broadcast"])
         XCTAssertEqual(cached.first?.initiallyLive, false)
         XCTAssertEqual(offline.requestedURLs, [remote])
+    }
+
+    func testWorkerCatalogNoStoreStillUsesDiskCacheAndForceRevalidate() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = try FileResponseCache(directory: directory)
+        let remote = StreamCatalog.defaultRemoteCatalogURL
+        XCTAssertEqual(remote.host, "padwatch-catalog.alexbeard903.workers.dev")
+        XCTAssertEqual(remote.path, "/streams.json")
+
+        let noStore = ["Cache-Control": "no-store, max-age=0"]
+        let standby = """
+        {"entries":[{"id":"launch-broadcast","title":"SpaceX","provider":"xBroadcast","hlsURL":null,"initiallyLive":false},{"id":"nasa-plus","title":"NASA+","provider":"nasaPlus","hlsURL":"https://media.example.com/nasa.m3u8","initiallyLive":true}]}
+        """
+        let http = StubHTTP()
+        http.add(url: remote, body: Fixture.data(standby), headers: noStore)
+        let start = Fixture.date("2026-12-22T00:00:00Z")
+        let first = StreamFeedClient(http: http, cache: cache, remoteURL: remote, now: { start })
+        let loaded = await first.load()
+        XCTAssertEqual(loaded.map(\.id), ["launch-broadcast", "nasa-plus"])
+        XCTAssertEqual(loaded.first?.initiallyLive, false)
+        XCTAssertEqual(http.requestedURLs, [remote])
+        XCTAssertEqual(http.requests.first?.cachePolicy, .reloadIgnoringLocalCacheData)
+        XCTAssertEqual(http.requests.first?.value(forHTTPHeaderField: "Cache-Control"), "no-cache")
+
+        let stillFreshHTTP = StubHTTP()
+        stillFreshHTTP.failAll()
+        let stillFresh = StreamFeedClient(
+            http: stillFreshHTTP,
+            cache: cache,
+            remoteURL: remote,
+            now: { start.addingTimeInterval(30) }
+        )
+        let cached = await stillFresh.load()
+        XCTAssertEqual(cached.first?.initiallyLive, false)
+        XCTAssertTrue(stillFreshHTTP.requestedURLs.isEmpty)
+
+        let live = """
+        {"entries":[{"id":"launch-broadcast","title":"SpaceX","provider":"xBroadcast","hlsURL":"https://media.example.com/spacex/live.m3u8","initiallyLive":true},{"id":"nasa-plus","title":"NASA+","provider":"nasaPlus","hlsURL":"https://media.example.com/nasa.m3u8","initiallyLive":true}]}
+        """
+        let liveHTTP = StubHTTP()
+        liveHTTP.add(url: remote, body: Fixture.data(live), headers: noStore)
+        let forced = StreamFeedClient(
+            http: liveHTTP,
+            cache: cache,
+            remoteURL: remote,
+            now: { start.addingTimeInterval(30) }
+        )
+        let refreshed = await forced.load(forceRevalidate: true)
+        XCTAssertEqual(refreshed.first?.hlsURL?.absoluteString, "https://media.example.com/spacex/live.m3u8")
+        XCTAssertEqual(refreshed.first?.initiallyLive, true)
+        XCTAssertEqual(liveHTTP.requestedURLs, [remote])
+        XCTAssertEqual(liveHTTP.requests.first?.cachePolicy, .reloadIgnoringLocalCacheData)
+
+        let expiredHTTP = StubHTTP()
+        expiredHTTP.add(url: remote, body: Fixture.data(standby), headers: noStore)
+        let expired = StreamFeedClient(
+            http: expiredHTTP,
+            cache: cache,
+            remoteURL: remote,
+            now: { start.addingTimeInterval(30 + StreamFeedClient.freshTTL + 1) }
+        )
+        let afterTTL = await expired.load()
+        XCTAssertEqual(afterTTL.first?.initiallyLive, false)
+        XCTAssertEqual(expiredHTTP.requestedURLs, [remote])
     }
 
     private func hostedCatalogFile() -> URL {
