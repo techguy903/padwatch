@@ -11,6 +11,14 @@ final class AppModel: ObservableObject {
     @Published var machine: StreamFallbackStateMachine
     @Published var catalogURL: String = ""
     @Published var scheduleState: FeedLoadState = .loading
+    @Published var refreshFeedback: RefreshFeedback = .idle
+    @Published var fallbackNotice: StreamFallbackNotice?
+
+    enum RefreshFeedback: Equatable {
+        case idle
+        case refreshing
+        case updatedJustNow
+    }
 
     /// Default hosted catalog. Used whenever no custom override is stored.
     static let defaultRemoteCatalogURL = StreamCatalog.defaultRemoteCatalogURLString
@@ -28,6 +36,9 @@ final class AppModel: ObservableObject {
     private var streamsRefreshInFlight = false
     private let conditionsRefreshGate = RefreshGate()
     private let calculator = CountdownCalculator()
+    private var refreshFeedbackReset: Task<Void, Never>?
+    /// How long the Home Refresh control stays on `Updated just now`.
+    static let refreshUpdatedHold: TimeInterval = 3
 
     private struct Backend {
         var http: any HTTPFetching
@@ -184,7 +195,7 @@ final class AppModel: ObservableObject {
         startTicker()
         startStreamTicker()
         startConditionsTicker()
-        Task { await refresh() }
+        Task { await refresh(showingFeedback: false) }
     }
 
     /// Resume stream, conditions, and schedule polling when the Apple TV returns to the foreground.
@@ -214,12 +225,48 @@ final class AppModel: ObservableObject {
         pausePolling()
     }
 
+    /// Manual Home Refresh. Bypasses the stream catalog's 60-second disk cache
+    /// and drives the Refresh button through `refreshing` → `updatedJustNow`.
     func refresh() async {
+        await refresh(showingFeedback: true)
+    }
+
+    private func refresh(showingFeedback: Bool) async {
+        if showingFeedback {
+            guard refreshFeedback != .refreshing else { return }
+            refreshFeedbackReset?.cancel()
+            refreshFeedback = .refreshing
+        }
+
+        if fixture {
+            if showingFeedback {
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                finishRefreshFeedback()
+            }
+            return
+        }
+
         await refreshConditionsAndLaunches(
             forceRevalidateConditions: true,
             forceRevalidateLaunches: true
         )
-        await refreshStreams()
+        await refreshStreams(forceRevalidate: showingFeedback)
+
+        if showingFeedback {
+            finishRefreshFeedback()
+        }
+    }
+
+    private func finishRefreshFeedback() {
+        refreshFeedback = .updatedJustNow
+        refreshFeedbackReset?.cancel()
+        refreshFeedbackReset = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(Self.refreshUpdatedHold * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            if refreshFeedback == .updatedJustNow {
+                refreshFeedback = .idle
+            }
+        }
     }
 
     /// Reloads Starbase Conditions and the SpaceX launch schedule.
@@ -247,9 +294,14 @@ final class AppModel: ObservableObject {
         conditions = await starbase.load(forceRevalidate: forceRevalidateConditions)
     }
 
-    func refreshStreams() async {
+    func refreshStreams(forceRevalidate: Bool = false) async {
         guard let backend, !fixture else { return }
-        guard !streamsRefreshInFlight else { return }
+        if streamsRefreshInFlight {
+            guard forceRevalidate else { return }
+            while streamsRefreshInFlight {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+        }
         streamsRefreshInFlight = true
         defer { streamsRefreshInFlight = false }
 
@@ -259,7 +311,7 @@ final class AppModel: ObservableObject {
         let resolver = XBroadcastResolver(http: backend.http, tokenStore: backend.tokens)
         let discovery = SpaceXLiveDiscoveryClient(http: backend.http, tokenStore: backend.tokens, resolver: resolver)
         let discoveredLiveURL = await discovery.liveHLSURL(hero: hero)
-        let entries = await feed.load()
+        let entries = await feed.load(forceRevalidate: forceRevalidate)
         var sources: [StreamSource] = []
         for entry in entries {
             var resolved = entry.provider == .xBroadcast ? await resolver.resolve(mediaKey: entry.mediaKey) : nil
@@ -284,6 +336,7 @@ final class AppModel: ObservableObject {
 
     func activateStream(_ id: String) {
         guard let source = streams.first(where: { $0.id == id }) ?? machine.catalog.first(where: { $0.id == id }) else { return }
+        fallbackNotice = nil
         var updated = machine
         updated.activate(source)
         machine = updated
@@ -291,26 +344,31 @@ final class AppModel: ObservableObject {
 
     func notePlaybackFailure() {
         var updated = machine
-        updated.playbackFailed()
+        fallbackNotice = updated.playbackFailed()
         machine = updated
     }
 
     func notePlaybackEnded() {
         var updated = machine
-        updated.playbackEnded()
+        fallbackNotice = updated.playbackEnded()
         machine = updated
     }
 
     func notePlaybackStalled() {
         var updated = machine
-        updated.stallTimedOut()
+        fallbackNotice = updated.stallTimedOut()
         machine = updated
     }
 
     func switchToBackup() {
+        fallbackNotice = nil
         var updated = machine
         updated.switchToBackup()
         machine = updated
+    }
+
+    func clearFallbackNotice() {
+        fallbackNotice = nil
     }
 
     private func startTicker() {

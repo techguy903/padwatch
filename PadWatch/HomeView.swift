@@ -4,6 +4,7 @@ import SwiftUI
 enum HomeFocus: Hashable {
     case watchLive
     case settings
+    case refresh
     case stream(String)
     case upcoming(String)
 }
@@ -158,7 +159,11 @@ struct HomeView: View {
                 openPlayer(from: .watchLive)
                 model.watchPreferred()
             },
-            onAbout: { showSettings = true }
+            onAbout: { showSettings = true },
+            refreshFeedback: model.refreshFeedback,
+            onRefresh: {
+                Task { await model.refresh() }
+            }
         )
     }
 
@@ -342,6 +347,8 @@ private struct HomeActionRow: View {
     var focus: FocusState<HomeFocus?>.Binding
     var onWatchLive: () -> Void
     var onAbout: () -> Void
+    var refreshFeedback: AppModel.RefreshFeedback
+    var onRefresh: () -> Void
     @Environment(\.homeLayout) private var layout
 
     var body: some View {
@@ -367,9 +374,49 @@ private struct HomeActionRow: View {
             .liquidGlassSecondaryButton()
             .focused(focus, equals: .settings)
             .accessibilityIdentifier("home.settings")
+
+            Button {
+                guard refreshFeedback != .refreshing else { return }
+                onRefresh()
+            } label: {
+                refreshLabel
+                    .font(.system(size: aboutSize, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(minWidth: layout.refreshMinWidth, minHeight: layout.aboutMinHeight)
+            }
+            .liquidGlassSecondaryButton()
+            .focused(focus, equals: .refresh)
+            .accessibilityIdentifier("home.refresh")
+            .accessibilityLabel(refreshAccessibilityLabel)
             Spacer(minLength: 0)
         }
         .padding(.vertical, layout.headerStackSpacing * 2)
+    }
+
+    @ViewBuilder
+    private var refreshLabel: some View {
+        switch refreshFeedback {
+        case .idle:
+            Text("Refresh")
+        case .refreshing:
+            HStack(spacing: 10) {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(Theme.primaryText)
+                Text("Refreshing…")
+            }
+        case .updatedJustNow:
+            Text("Updated just now")
+        }
+    }
+
+    private var refreshAccessibilityLabel: String {
+        switch refreshFeedback {
+        case .idle: return "Refresh"
+        case .refreshing: return "Refreshing"
+        case .updatedJustNow: return "Updated just now"
+        }
     }
 }
 

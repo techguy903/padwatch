@@ -270,6 +270,66 @@ final class StreamAndTokenTests: XCTestCase {
         XCTAssertEqual(source.badge, .live)
     }
 
+    func testForceRevalidateBypassesFreshStreamCatalogCache() async throws {
+        let cache = MemoryResponseCache()
+        let http = StubHTTP()
+        let remote = StreamCatalog.defaultRemoteCatalogURL
+        let standby = """
+        {"entries":[{"id":"launch-broadcast","title":"SpaceX","provider":"xBroadcast","hlsURL":null,"initiallyLive":false}]}
+        """
+        http.add(url: remote, body: Fixture.data(standby))
+        let start = Fixture.date("2026-12-22T00:00:00Z")
+        let first = StreamFeedClient(http: http, cache: cache, remoteURL: remote, now: { start })
+        let loaded = await first.load()
+        XCTAssertEqual(loaded.first?.initiallyLive, false)
+        XCTAssertEqual(http.requestedURLs.count, 1)
+
+        let liveHTTP = StubHTTP()
+        let live = """
+        {"entries":[{"id":"launch-broadcast","title":"SpaceX","provider":"xBroadcast","hlsURL":"https://media.example.com/spacex/live.m3u8","initiallyLive":true}]}
+        """
+        liveHTTP.add(url: remote, body: Fixture.data(live))
+        let forced = StreamFeedClient(
+            http: liveHTTP,
+            cache: cache,
+            remoteURL: remote,
+            now: { start.addingTimeInterval(30) }
+        )
+        let refreshed = await forced.load(forceRevalidate: true)
+        XCTAssertEqual(refreshed.first?.hlsURL?.absoluteString, "https://media.example.com/spacex/live.m3u8")
+        XCTAssertEqual(refreshed.first?.initiallyLive, true)
+        XCTAssertEqual(liveHTTP.requestedURLs.count, 1)
+        let source = StreamCatalog.source(from: refreshed[0], resolvedLiveURL: nil)
+        XCTAssertEqual(source.badge, .live)
+    }
+
+    func testFailedForceRevalidateKeepsFreshCachedStreamCatalog() async throws {
+        let cache = MemoryResponseCache()
+        let http = StubHTTP()
+        let remote = StreamCatalog.defaultRemoteCatalogURL
+        let standby = """
+        {"entries":[{"id":"launch-broadcast","title":"SpaceX","provider":"xBroadcast","hlsURL":null,"initiallyLive":false}]}
+        """
+        http.add(url: remote, body: Fixture.data(standby))
+        let start = Fixture.date("2026-12-22T00:00:00Z")
+        let first = StreamFeedClient(http: http, cache: cache, remoteURL: remote, now: { start })
+        let loaded = await first.load()
+        XCTAssertEqual(loaded.map(\.id), ["launch-broadcast"])
+
+        let offline = StubHTTP()
+        offline.failAll()
+        let forced = StreamFeedClient(
+            http: offline,
+            cache: cache,
+            remoteURL: remote,
+            now: { start.addingTimeInterval(30) }
+        )
+        let cached = await forced.load(forceRevalidate: true)
+        XCTAssertEqual(cached.map(\.id), ["launch-broadcast"])
+        XCTAssertEqual(cached.first?.initiallyLive, false)
+        XCTAssertEqual(offline.requestedURLs, [remote])
+    }
+
     private func hostedCatalogFile() -> URL {
         var directory = URL(fileURLWithPath: #filePath)
         while directory.path != "/" {

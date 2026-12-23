@@ -23,6 +23,7 @@ final class HomeLayoutMetricsTests: XCTestCase {
         XCTAssertEqual(metrics.launchNameFontSize, 32, accuracy: 0.05)
         XCTAssertEqual(metrics.watchLiveMinWidth, 420, accuracy: 0.05)
         XCTAssertEqual(metrics.watchLiveMinHeight, 64, accuracy: 0.05)
+        XCTAssertEqual(metrics.refreshMinWidth, 280, accuracy: 0.05)
         XCTAssertEqual(metrics.streamMinWidth, 320, accuracy: 0.05)
         XCTAssertEqual(metrics.streamMinHeight, 72, accuracy: 0.05)
         XCTAssertEqual(metrics.conditionCardMinHeight, 230, accuracy: 0.05)
