@@ -12,10 +12,17 @@ final class AppModel: ObservableObject {
     @Published var catalogURL: String = ""
     @Published var scheduleState: FeedLoadState = .loading
 
+    /// Default hosted catalog. Used whenever no custom override is stored.
+    static let defaultRemoteCatalogURL = StreamCatalog.defaultRemoteCatalogURLString
+    /// Foreground poll so a Home-screen SpaceX card can flip from STANDBY to LIVE.
+    static let streamRefreshInterval: TimeInterval = 75
+
     private let backend: Backend?
     private let clock: @Sendable () -> Date
     private let fixture: Bool
     private var ticker: Timer?
+    private var streamTicker: Timer?
+    private var streamsRefreshInFlight = false
     private let calculator = CountdownCalculator()
 
     private struct Backend {
@@ -58,9 +65,20 @@ final class AppModel: ObservableObject {
             clock: { Date() },
             fixture: false
         )
-        model.catalogURL = UserDefaults.standard.string(forKey: Keys.catalogURL) ?? ""
+        model.catalogURL = Self.resolvedCatalogURL(
+            stored: UserDefaults.standard.string(forKey: Keys.catalogURL)
+        )
         model.start()
         return model
+    }
+
+    /// Custom `https` override when one is stored; otherwise the hosted GitHub catalog.
+    static func resolvedCatalogURL(stored: String?) -> String {
+        let trimmed = stored?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty {
+            return defaultRemoteCatalogURL
+        }
+        return trimmed
     }
 
     static func fixtureModel() -> AppModel {
@@ -136,7 +154,21 @@ final class AppModel: ObservableObject {
 
     func start() {
         startTicker()
+        startStreamTicker()
         Task { await refresh() }
+    }
+
+    /// Resume stream polling when the Apple TV returns to the foreground.
+    func handleBecameActive() {
+        guard !fixture else { return }
+        startStreamTicker()
+        Task { await refreshStreams() }
+    }
+
+    /// Pause the launch-day stream poll while the app is inactive.
+    func handleBecameInactive() {
+        streamTicker?.invalidate()
+        streamTicker = nil
     }
 
     func refresh() async {
@@ -155,7 +187,12 @@ final class AppModel: ObservableObject {
 
     func refreshStreams() async {
         guard let backend, !fixture else { return }
+        guard !streamsRefreshInFlight else { return }
+        streamsRefreshInFlight = true
+        defer { streamsRefreshInFlight = false }
+
         let remote = URL(string: catalogURL.trimmingCharacters(in: .whitespacesAndNewlines))
+            ?? StreamCatalog.defaultRemoteCatalogURL
         let feed = StreamFeedClient(http: backend.http, cache: backend.cache, remoteURL: remote, now: clock)
         let resolver = XBroadcastResolver(http: backend.http, tokenStore: backend.tokens)
         let discovery = SpaceXLiveDiscoveryClient(http: backend.http, tokenStore: backend.tokens, resolver: resolver)
@@ -224,6 +261,18 @@ final class AppModel: ObservableObject {
         RunLoop.main.add(timer, forMode: .common)
         ticker = timer
         tick()
+    }
+
+    private func startStreamTicker() {
+        guard !fixture else { return }
+        streamTicker?.invalidate()
+        let timer = Timer(timeInterval: Self.streamRefreshInterval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                await self?.refreshStreams()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        streamTicker = timer
     }
 
     private func tick() {

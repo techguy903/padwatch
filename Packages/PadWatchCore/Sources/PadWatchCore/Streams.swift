@@ -149,6 +149,14 @@ public enum WebcastLink {
 }
 
 public enum StreamCatalog {
+    /// Hosted catalog fetched by every Apple TV unless a custom override is stored.
+    public static let defaultRemoteCatalogURLString =
+        "https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json"
+
+    public static var defaultRemoteCatalogURL: URL {
+        URLLiteral.make(defaultRemoteCatalogURLString)
+    }
+
     public static func bundled() throws -> [StreamCatalogEntry] {
         guard let url = Bundle.module.url(forResource: "DefaultStreams", withExtension: "json") else {
             throw FeedError.emptyBody
@@ -190,7 +198,8 @@ public enum StreamCatalog {
 
 public struct StreamFeedClient: Sendable {
     public static let cacheKey = "streams.catalog.v1"
-    public static let freshTTL: TimeInterval = 10 * 60
+    /// Short enough that a launch-day catalog edit reaches a foreground Apple TV within about a minute.
+    public static let freshTTL: TimeInterval = 60
 
     public var http: any HTTPFetching
     public var cache: any ResponseCaching
@@ -219,7 +228,8 @@ public struct StreamFeedClient: Sendable {
         }
         let snapshot: FeedSnapshot<[StreamCatalogEntry]> = await RevalidatingLoader(cache: cache, now: now)
             .load(key: Self.cacheKey, ttl: freshTTL) {
-                let request = URLRequest(url: remoteURL)
+                var request = URLRequest(url: remoteURL)
+                request.cachePolicy = .reloadIgnoringLocalCacheData
                 let (data, response) = try await http.data(for: request)
                 let body = try HTTP.validate(response, data: data)
                 let entries = try StreamCatalog.entries(from: body)

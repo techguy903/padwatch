@@ -142,6 +142,50 @@ final class StreamAndTokenTests: XCTestCase {
         XCTAssertEqual(launch.badge, .standby)
     }
 
+    func testHostedCatalogParsesAsStreamCatalog() throws {
+        let data = try Data(contentsOf: hostedCatalogFile())
+        let entries = try StreamCatalog.entries(from: data)
+        XCTAssertEqual(entries.map(\.id), ["launch-broadcast", "nasa-plus"])
+        XCTAssertEqual(entries.map(\.title), ["SpaceX", "NASA+"])
+        XCTAssertEqual(entries.map(\.provider), [.xBroadcast, .nasaPlus])
+        XCTAssertNil(entries[0].hlsURL)
+        XCTAssertNil(entries[0].replayOrStandbyURL)
+        XCTAssertNil(entries[0].mediaKey)
+        XCTAssertFalse(entries[0].initiallyLive)
+        XCTAssertEqual(
+            entries[1].hlsURL?.absoluteString,
+            "https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8"
+        )
+        XCTAssertTrue(entries[1].initiallyLive)
+        XCTAssertEqual(
+            StreamCatalog.defaultRemoteCatalogURLString,
+            "https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json"
+        )
+        XCTAssertEqual(StreamFeedClient.freshTTL, 60)
+    }
+
+    func testRemoteLaunchBroadcastDirectHLSIsLiveWithoutToken() throws {
+        let document = """
+        {"entries":[{"id":"launch-broadcast","title":"SpaceX","provider":"xBroadcast","hlsURL":"https://media.example.com/spacex/live.m3u8","replayOrStandbyURL":null,"mediaKey":null,"initiallyLive":true}]}
+        """
+        let entries = try StreamCatalog.entries(from: Fixture.data(document))
+        let source = StreamCatalog.source(from: entries[0], resolvedLiveURL: nil)
+        XCTAssertEqual(source.badge, .live)
+        XCTAssertEqual(source.hlsURL?.absoluteString, "https://media.example.com/spacex/live.m3u8")
+        XCTAssertEqual(StreamFallbackStateMachine.phase(for: source), .liveHLS(source))
+    }
+
+    func testRemoteLaunchBroadcastWithoutHLSStaysStandby() throws {
+        let document = """
+        {"entries":[{"id":"launch-broadcast","title":"SpaceX","provider":"xBroadcast","hlsURL":null,"replayOrStandbyURL":null,"mediaKey":null,"initiallyLive":false}]}
+        """
+        let entries = try StreamCatalog.entries(from: Fixture.data(document))
+        let source = StreamCatalog.source(from: entries[0], resolvedLiveURL: nil)
+        XCTAssertEqual(source.badge, .standby)
+        XCTAssertNil(source.hlsURL)
+        XCTAssertEqual(StreamFallbackStateMachine.phase(for: source), .countdownSlate(.noLiveStream))
+    }
+
     func testRemoteCatalogCachesAndFallsBackToBundle() async throws {
         let cache = MemoryResponseCache()
         let http = StubHTTP()
@@ -165,6 +209,77 @@ final class StreamAndTokenTests: XCTestCase {
         let bundled = await noRemote.load()
         XCTAssertEqual(bundled.map(\.id), ["launch-broadcast", "nasa-plus"])
         XCTAssertEqual(bundled.map(\.provider), [.xBroadcast, .nasaPlus])
+    }
+
+    func testDefaultRemoteCatalogFallsBackToBundleWhenUnreachable() async {
+        let offline = StubHTTP()
+        offline.failAll()
+        let client = StreamFeedClient(
+            http: offline,
+            cache: MemoryResponseCache(),
+            remoteURL: StreamCatalog.defaultRemoteCatalogURL
+        )
+        let bundled = await client.load()
+        XCTAssertEqual(bundled.map(\.id), ["launch-broadcast", "nasa-plus"])
+        XCTAssertEqual(bundled.map(\.title), ["SpaceX", "NASA+"])
+        XCTAssertEqual(offline.requestedURLs, [StreamCatalog.defaultRemoteCatalogURL])
+    }
+
+    func testRemoteCatalogRevalidatesAfterFreshTTL() async throws {
+        let cache = MemoryResponseCache()
+        let http = StubHTTP()
+        let remote = StreamCatalog.defaultRemoteCatalogURL
+        let standby = """
+        {"entries":[{"id":"launch-broadcast","title":"SpaceX","provider":"xBroadcast","hlsURL":null,"initiallyLive":false}]}
+        """
+        http.add(url: remote, body: Fixture.data(standby))
+        let start = Fixture.date("2026-12-22T00:00:00Z")
+        let first = StreamFeedClient(http: http, cache: cache, remoteURL: remote, now: { start })
+        let loaded = await first.load()
+        XCTAssertEqual(loaded.first?.initiallyLive, false)
+        XCTAssertEqual(http.requestedURLs.count, 1)
+
+        let stillFreshHTTP = StubHTTP()
+        stillFreshHTTP.failAll()
+        let stillFresh = StreamFeedClient(
+            http: stillFreshHTTP,
+            cache: cache,
+            remoteURL: remote,
+            now: { start.addingTimeInterval(30) }
+        )
+        let cached = await stillFresh.load()
+        XCTAssertEqual(cached.first?.initiallyLive, false)
+        XCTAssertTrue(stillFreshHTTP.requestedURLs.isEmpty)
+
+        let liveHTTP = StubHTTP()
+        let live = """
+        {"entries":[{"id":"launch-broadcast","title":"SpaceX","provider":"xBroadcast","hlsURL":"https://media.example.com/spacex/live.m3u8","initiallyLive":true}]}
+        """
+        liveHTTP.add(url: remote, body: Fixture.data(live))
+        let expired = StreamFeedClient(
+            http: liveHTTP,
+            cache: cache,
+            remoteURL: remote,
+            now: { start.addingTimeInterval(StreamFeedClient.freshTTL + 1) }
+        )
+        let refreshed = await expired.load()
+        XCTAssertEqual(refreshed.first?.hlsURL?.absoluteString, "https://media.example.com/spacex/live.m3u8")
+        XCTAssertEqual(refreshed.first?.initiallyLive, true)
+        XCTAssertEqual(liveHTTP.requestedURLs.count, 1)
+        let source = StreamCatalog.source(from: refreshed[0], resolvedLiveURL: nil)
+        XCTAssertEqual(source.badge, .live)
+    }
+
+    private func hostedCatalogFile() -> URL {
+        var directory = URL(fileURLWithPath: #filePath)
+        while directory.path != "/" {
+            let candidate = directory.appendingPathComponent("catalog/streams.json")
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                return candidate
+            }
+            directory.deleteLastPathComponent()
+        }
+        return URL(fileURLWithPath: "/catalog/streams.json")
     }
 
     func testWebcastLinkExtractsBroadcastIDsAndDirectHLS() {

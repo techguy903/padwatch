@@ -76,7 +76,7 @@ Watch Live uses a public NASA+ HLS live playlist bundled in the app (Packages/Pa
 
 https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8
 
-That stream is a free public HLS master. The reviewer does not need an account, a token, or a special network entitlement beyond ordinary https. Launch Broadcast ships with a null URL and stays on standby until a live direct https HLS address is discovered or a media key resolves. Watch Live then prefers that live launch stream; otherwise it plays NASA+.
+That stream is a free public HLS master. The reviewer does not need an account, a token, or a special network entitlement beyond ordinary https. On launch the app also fetches the hosted catalog at https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json. Launch Broadcast ships with a null URL and stays on standby until that catalog, a discovered live direct https HLS address, or a media key provides a playable stream. A catalog entry with a direct https .m3u8 and initiallyLive true plays without a token. Watch Live then prefers that live launch stream; otherwise it plays NASA+.
 
 About, beside Watch Live, shows the unofficial disclaimer and a short description of the Apple TV experience. There is no token field and no stream catalog field on that screen. NASA+ playback needs no account.
 
