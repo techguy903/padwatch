@@ -109,11 +109,11 @@ struct PlayerView: View {
     private var fallbackSlate: some View {
         VStack(spacing: 22) {
             Text(model.countdown.signText)
-                .font(.system(size: 76, weight: .bold, design: .rounded))
+                .font(.system(size: 50, weight: .bold, design: .rounded))
                 .foregroundStyle(Theme.amber)
             if !model.countdown.digitsText.isEmpty {
                 Text(model.countdown.digitsText)
-                    .font(.system(size: 68, weight: .bold, design: .rounded))
+                    .font(.system(size: 50, weight: .bold, design: .rounded))
                     .monospacedDigit()
             }
             Text(slateReason)

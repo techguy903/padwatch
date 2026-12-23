@@ -2,8 +2,8 @@
   "entries": [
     {
       "id": "launch-broadcast",
-      "title": "Launch Broadcast",
-      "subtitle": "Configured live broadcast",
+      "title": "SpaceX",
+      "subtitle": null,
       "provider": "xBroadcast",
       "hlsURL": null,
       "replayOrStandbyURL": null,
@@ -12,8 +12,8 @@
     },
     {
       "id": "nasa-plus",
-      "title": "NASA+",
-      "subtitle": "Official public HLS",
+      "title": "NASA Plus",
+      "subtitle": null,
       "provider": "nasaPlus",
       "hlsURL": "https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8",
       "replayOrStandbyURL": null,

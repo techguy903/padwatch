@@ -73,11 +73,11 @@ struct HomeView: View {
             HStack(alignment: .firstTextBaseline, spacing: 22) {
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
                     Text(model.countdown.signText)
-                        .font(.system(size: 68, weight: .bold, design: .rounded))
+                        .font(.system(size: 50, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.amber)
                     if !model.countdown.digitsText.isEmpty {
                         Text(model.countdown.digitsText)
-                            .font(.system(size: 68, weight: .bold, design: .rounded))
+                            .font(.system(size: 50, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(.white)
                     }
@@ -149,7 +149,7 @@ struct HomeView: View {
                 .font(.title2.weight(.semibold))
                 .accessibilityIdentifier("home.streams")
             ScrollView(.horizontal) {
-                HStack(spacing: 18) {
+                HStack(spacing: 20) {
                     ForEach(model.streams) { stream in
                         Button {
                             openPlayer(from: .stream(stream.id))
@@ -157,13 +157,14 @@ struct HomeView: View {
                         } label: {
                             StreamCard(stream: stream)
                         }
-                        .buttonStyle(.card)
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.amber)
                         .focused($focus, equals: .stream(stream.id))
                         .accessibilityIdentifier("home.stream.\(stream.id)")
                         .accessibilityLabel("\(stream.title), \(stream.badge.rawValue)")
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 8)
             }
         }
     }
@@ -279,37 +280,11 @@ struct StreamCard: View {
     var stream: StreamSource
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(stream.badge.rawValue)
-                    .font(.caption.weight(.heavy))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(stream.badge == .live ? Theme.go.opacity(0.2) : Color.white.opacity(0.12), in: Capsule())
-                    .foregroundStyle(stream.badge == .live ? Theme.go : Theme.muted)
-                Spacer()
-            }
-            Text(stream.title)
-                .font(.title3.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-            Text(stream.subtitle ?? providerLabel)
-                .font(.callout)
-                .foregroundStyle(Theme.muted)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(width: 360, height: 136, alignment: .topLeading)
-        .padding(6)
-    }
-
-    private var providerLabel: String {
-        switch stream.provider {
-        case .xBroadcast: return "Configured broadcast"
-        case .publicPlaylist: return "Public playlist"
-        case .nasaPlus: return "Official public HLS"
-        }
+        Text(stream.title)
+            .font(.system(size: 28, weight: .bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .frame(minWidth: 320, minHeight: 72)
     }
 }
 
@@ -328,28 +303,29 @@ struct ConditionTile: View {
                 .foregroundStyle(Theme.amber)
             Text(value)
                 .font(.title3.weight(.semibold))
-                .minimumScaleFactor(0.85)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text(line)
-                    .font(.callout)
+                    .font(.footnote)
                     .foregroundStyle(Theme.muted)
-                    .minimumScaleFactor(0.85)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             Spacer(minLength: 0)
             Text(freshness)
                 .font(.caption)
                 .foregroundStyle(state == .staleFallback ? Theme.hold : Theme.muted)
-                .minimumScaleFactor(0.85)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .accessibilityIdentifier("\(identifier).updated")
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 175, alignment: .topLeading)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
+        .clipped()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }

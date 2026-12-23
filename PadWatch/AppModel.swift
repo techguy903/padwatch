@@ -127,8 +127,8 @@ final class AppModel: ObservableObject {
             )
         )
         let streams = [
-            StreamSource(id: "launch-broadcast", title: "Launch Broadcast", subtitle: "Configured live broadcast", provider: .xBroadcast, badge: .standby),
-            StreamSource(id: "nasa-plus", title: "NASA+", subtitle: "Official public HLS", provider: .nasaPlus, badge: .standby)
+            StreamSource(id: "launch-broadcast", title: "SpaceX", subtitle: nil, provider: .xBroadcast, badge: .standby),
+            StreamSource(id: "nasa-plus", title: "NASA Plus", subtitle: nil, provider: .nasaPlus, badge: .standby)
         ]
         model.streams = streams
         model.machine = StreamFallbackStateMachine(catalog: streams)
