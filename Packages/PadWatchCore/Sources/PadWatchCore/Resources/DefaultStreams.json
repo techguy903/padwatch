@@ -12,7 +12,7 @@
     },
     {
       "id": "nasa-plus",
-      "title": "NASA Plus",
+      "title": "NASA+",
       "subtitle": null,
       "provider": "nasaPlus",
       "hlsURL": "https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8",

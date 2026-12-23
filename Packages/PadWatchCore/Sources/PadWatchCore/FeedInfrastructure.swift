@@ -286,7 +286,28 @@ public enum Units {
     }
 
     public static func milesPerHour(fromKnots knots: Double) -> Double {
-        knots * 1.1507794480235
+        knots * 1.15078
+    }
+
+    public static func wholeMilesPerHour(fromKnots knots: Double) -> Int {
+        Int(milesPerHour(fromKnots: knots).rounded())
+    }
+
+    public static func statuteMiles(fromMeters meters: Double) -> Double {
+        meters / 1609.344
+    }
+
+    /// Converts a National Weather Service visibility quantity into statute miles.
+    /// Missing units default to meters, which is what KBRO reports.
+    public static func statuteMiles(value: Double, unitCode: String?) -> Double? {
+        let unit = (unitCode ?? "").lowercased()
+        if unit.contains("km") {
+            return value * 0.62137119223733
+        }
+        if unit.contains("mi") {
+            return value
+        }
+        return statuteMiles(fromMeters: value)
     }
 
     /// Converts a National Weather Service quantitative value into miles per hour when the unit is known.
