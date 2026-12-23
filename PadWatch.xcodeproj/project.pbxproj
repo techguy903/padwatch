@@ -17,6 +17,7 @@
 		73B2A415FF0051FDC406530F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8E93C5C291D1EF8DC384635 /* SettingsView.swift */; };
 		798DC39B233616A0083ADC9F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 72D2120C2F48F8B79D60DC31 /* Assets.xcassets */; };
 		B7327A9DCABEC9BBD4820083 /* PadWatchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B4EB91CB2F1FF16D22A77A9 /* PadWatchUITests.swift */; };
+		EBC35E5BD2B66FFEC80359EC /* HomeLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E032288A3FFCD9530F0F174 /* HomeLayout.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -34,6 +35,7 @@
 		1098A5151AC90955E5B8A498 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		19D70FEC7FCAC454F8C371C4 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
 		31B9C05F9943E347233649CB /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		4E032288A3FFCD9530F0F174 /* HomeLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLayout.swift; sourceTree = "<group>"; };
 		6E86E6EB7BA733959EB06A96 /* PadWatchCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PadWatchCore; path = Packages/PadWatchCore; sourceTree = SOURCE_ROOT; };
 		72D2120C2F48F8B79D60DC31 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9C50BBC4FB2458CAED8E734F /* PadWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadWatchApp.swift; sourceTree = "<group>"; };
@@ -96,6 +98,7 @@
 			children = (
 				E4062882B1D61CDE2E03150B /* AppModel.swift */,
 				72D2120C2F48F8B79D60DC31 /* Assets.xcassets */,
+				4E032288A3FFCD9530F0F174 /* HomeLayout.swift */,
 				1098A5151AC90955E5B8A498 /* HomeView.swift */,
 				9C50BBC4FB2458CAED8E734F /* PadWatchApp.swift */,
 				DCEECA2F4E9DA90C395FA7E3 /* PlaybackController.swift */,
@@ -209,6 +212,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				72A10F834EDB3EC3567FFAFE /* AppModel.swift in Sources */,
+				EBC35E5BD2B66FFEC80359EC /* HomeLayout.swift in Sources */,
 				0DA115D2A967175C04C3481A /* HomeView.swift in Sources */,
 				4A6E99D6632E624A7DB207B8 /* PadWatchApp.swift in Sources */,
 				55097FE145692CD2358E4B2E /* PlaybackController.swift in Sources */,

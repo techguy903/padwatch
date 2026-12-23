@@ -2,8 +2,8 @@ import PadWatchCore
 import SwiftUI
 
 enum TVOverscan {
-    /// tvOS overscan safe area. Home content is inset by these values explicitly
-    /// so the 10-foot layout does not depend on a simulator reporting smaller insets.
+    /// tvOS overscan safe area used by Settings and the player chrome.
+    /// Home reads live safe-area insets and `HomeLayoutMetrics` instead.
     static let horizontal: CGFloat = 90
     static let vertical: CGFloat = 60
 }

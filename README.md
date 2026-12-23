@@ -31,7 +31,7 @@ Packages/PadWatchCore/      Swift package, macOS 14 and tvOS 17
 
 The player is a full-screen `AVPlayerViewController` with system controls hidden. Active playback sets `isIdleTimerDisabled`; playback ending, a stall timeout, and leaving the player clear it. The Siri Remote Play/Pause button toggles playback. The gesture hint fades after about 5 seconds. Swipe up opens a low horizontal stream shelf, swipe down opens the Starbase HUD (it hides after 10 seconds), and the HUD can pin a mini HUD. Menu closes an overlay first, then leaves the player, then leaves Home for the Apple TV home screen. Home restores focus to the Watch Live button or the stream card that opened the player. A dropped, stalled (15 seconds waiting), or not-yet-live stream shows a focused fallback slate with the countdown and **Switch to Backup**.
 
-Home content is inset by the tvOS overscan margins, 90 pt horizontal and 60 pt vertical. The player is full bleed.
+Home content follows the Apple TV safe area and `HomeLayoutMetrics`, which scale the 90 pt / 60 pt overscan, type, buttons, and the Starbase Conditions grid from the live viewport. The player is full bleed.
 
 ## Build and test
 
