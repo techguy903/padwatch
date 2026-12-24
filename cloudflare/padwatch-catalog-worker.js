@@ -1,17 +1,23 @@
 // padwatch-catalog — zero-delay PadWatch stream catalog Worker (Cloudflare Workers, Free plan)
 // Serves PadWatch's StreamCatalog JSON with Cache-Control: no-store, and auto-detects a live
-// SpaceX X broadcast (cached internally for 15s in caches.default; bypass with ?fresh=1).
+// SpaceX X broadcast and active NASA+ scheduled live events (cached internally for 15s in
+// caches.default; bypass with ?fresh=1). NASA+ falls back to the 24/7 linear channel.
 // The X web guest bearer is read from env.X_WEB_BEARER. Do not hardcode that token in source.
 
 const UPSTREAM_TIMEOUT_MS = 4000;
 const INTERNAL_CACHE_SECONDS = 15;
-const INTERNAL_CACHE_KEY = "https://padwatch-catalog.internal/resolved-spacex-live-v1";
+const INTERNAL_CACHE_KEY = "https://padwatch-catalog.internal/resolved-live-v2";
 
 const SPACEX_TILES_URL = "https://content.spacex.com/api/spacex-website/launches-page-tiles/upcoming";
 const SPACEX_MISSION_URL = (id) =>
   "https://content.spacex.com/api/spacex-website/missions/" + encodeURIComponent(id);
 const LL2_URL = "https://ll.thespacedevs.com/2.2.0/launch/upcoming/?lsp__ids=121&limit=3&mode=detailed";
 const GITHUB_CATALOG_URL = "https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json";
+
+const NASA_SCHEDULE_URL = "https://plus.nasa.gov/wp-json/wp/v2/scheduled_video?per_page=20";
+const NASA_PRE_AIR_SECONDS = 15 * 60;
+const NASA_OVERRUN_SECONDS = 15 * 60;
+const NASA_MAX_VERIFY = 3;
 
 const NASA_PLUS_HLS =
   "https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8";
@@ -281,6 +287,91 @@ async function hlsForMediaKey(mediaKey, token, env) {
   }
 }
 
+
+// ---------- NASA+ scheduled live events ----------
+
+const NAMED_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "\u2013", mdash: "\u2014", rsquo: "\u2019", lsquo: "\u2018", rdquo: "\u201d", ldquo: "\u201c", hellip: "\u2026" };
+
+function decodeEntities(input) {
+  if (typeof input !== "string") return "";
+  return input
+    .replace(/&#x([0-9a-f]+);/gi, (m, hex) => safeCodePoint(parseInt(hex, 16), m))
+    .replace(/&#(\d+);/g, (m, dec) => safeCodePoint(parseInt(dec, 10), m))
+    .replace(/&([a-z]+);/gi, (m, name) => NAMED_ENTITIES[name.toLowerCase()] ?? m)
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function safeCodePoint(n, fallback) {
+  try {
+    return Number.isFinite(n) && n > 0 ? String.fromCodePoint(n) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function epochSeconds(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(String(v).trim());
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+// plus.nasa.gov exposes the ACF fields under "meta" (and "acf" when present).
+function eventField(post, name) {
+  const a = post?.acf && typeof post.acf === "object" ? post.acf[name] : undefined;
+  if (a !== undefined && a !== null && a !== "") return a;
+  const m = post?.meta && typeof post.meta === "object" ? post.meta[name] : undefined;
+  return m;
+}
+
+async function playlistIsLive(url) {
+  try {
+    // GET, not HEAD: some CDNs reject HEAD.
+    const res = await fetchWithTimeout(url, { method: "GET", headers: { "User-Agent": BROWSER_UA, Accept: "*/*" } });
+    if (!res.ok) return false;
+    const body = await res.text();
+    return body.replace(/^\uFEFF/, "").trimStart().startsWith("#EXTM3U");
+  } catch {
+    return false;
+  }
+}
+
+const NASA_LINEAR = { live: false, source: "linear", hlsURL: NASA_PLUS_HLS, subtitle: null };
+
+async function resolveNASAPlusLive(nowMs = Date.now()) {
+  try {
+    const posts = await fetchJSON(NASA_SCHEDULE_URL, { headers: { Accept: "application/json", "User-Agent": BROWSER_UA } });
+    if (!Array.isArray(posts)) return { ...NASA_LINEAR };
+
+    const now = nowMs / 1000;
+    const candidates = [];
+    for (const post of posts) {
+      const hls = validLiveHLS(eventField(post, "video-url"));
+      if (!hls) continue; // YouTube-only / missing / non-HLS
+      const start = epochSeconds(eventField(post, "first_aired_date"));
+      if (start === null) continue;
+      const end = epochSeconds(eventField(post, "end_aired_date")) ?? start;
+      if (now < start - NASA_PRE_AIR_SECONDS || now > end + NASA_OVERRUN_SECONDS) continue;
+      const inWindow = now >= start && now <= end;
+      const title = decodeEntities(post?.title?.rendered ?? post?.title ?? "");
+      candidates.push({ hls, start, end, inWindow, title: title || null });
+    }
+
+    // In-window events first, then most recent start.
+    candidates.sort((a, b) => (b.inWindow - a.inWindow) || (b.start - a.start));
+
+    for (const c of candidates.slice(0, NASA_MAX_VERIFY)) {
+      if (await playlistIsLive(c.hls)) {
+        return { live: true, source: "scheduled-event", hlsURL: c.hls, subtitle: c.title };
+      }
+    }
+    return { ...NASA_LINEAR };
+  } catch {
+    return { ...NASA_LINEAR };
+  }
+}
+
 // ---------- resolution ----------
 
 async function resolveSpaceXLive(env) {
@@ -323,12 +414,11 @@ async function getResolved(fresh, env) {
       if (hit) return { ...(await hit.json()), cached: true };
     } catch {}
   }
-  let resolved;
-  try {
-    resolved = await resolveSpaceXLive(env);
-  } catch {
-    resolved = { live: false, source: "standby", hlsURL: null, mediaKey: null, subtitle: null };
-  }
+  const [spacex, nasa] = await Promise.all([
+    resolveSpaceXLive(env).catch(() => ({ live: false, source: "standby", hlsURL: null, mediaKey: null, subtitle: null })),
+    resolveNASAPlusLive().catch(() => ({ ...NASA_LINEAR })),
+  ]);
+  const resolved = { ...spacex, nasa };
   if (cache) {
     try {
       await cache.put(
@@ -344,6 +434,7 @@ async function getResolved(fresh, env) {
 
 function catalogJSON(resolved) {
   const live = !!(resolved.live && resolved.hlsURL);
+  const nasa = resolved.nasa && resolved.nasa.live && resolved.nasa.hlsURL ? resolved.nasa : null;
   return {
     entries: [
       {
@@ -359,9 +450,9 @@ function catalogJSON(resolved) {
       {
         id: "nasa-plus",
         title: "NASA+",
-        subtitle: null,
+        subtitle: nasa ? nasa.subtitle ?? null : null,
         provider: "nasaPlus",
-        hlsURL: NASA_PLUS_HLS,
+        hlsURL: nasa ? nasa.hlsURL : NASA_PLUS_HLS,
         replayOrStandbyURL: null,
         mediaKey: null,
         initiallyLive: true,
@@ -403,6 +494,9 @@ export default {
           source: resolved.source || "standby",
           subtitle: resolved.subtitle ?? null,
           cached: !!resolved.cached,
+          nasaLiveEvent: !!(resolved.nasa && resolved.nasa.live && resolved.nasa.hlsURL),
+          nasaSource: resolved.nasa && resolved.nasa.live ? "scheduled-event" : "linear",
+          nasaSubtitle: resolved.nasa && resolved.nasa.live ? resolved.nasa.subtitle ?? null : null,
         });
       }
       return json({ error: "not found" }, 404);
@@ -413,4 +507,4 @@ export default {
   },
 };
 
-export const __test = { resolveSpaceXLive, catalogJSON, validLiveHLS, broadcastIDsIn, xWebBearer };
+export const __test = { resolveSpaceXLive, resolveNASAPlusLive, catalogJSON, validLiveHLS, broadcastIDsIn, decodeEntities, xWebBearer };
