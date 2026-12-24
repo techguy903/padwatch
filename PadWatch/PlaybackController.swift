@@ -11,6 +11,7 @@ final class PlaybackController: ObservableObject {
     var onEnded: (() -> Void)?
     var onStalled: (() -> Void)?
 
+    private let liveTuning: LivePlaybackTuning
     private var currentURL: URL?
     private var didFailCurrent = false
     private var didStallCurrent = false
@@ -19,6 +20,11 @@ final class PlaybackController: ObservableObject {
     private var endObserver: NSObjectProtocol?
     private var failObserver: NSObjectProtocol?
     private var stallTask: Task<Void, Never>?
+
+    init(liveTuning: LivePlaybackTuning = .default) {
+        self.liveTuning = liveTuning
+        applyPlayerTuning()
+    }
 
     func play(_ url: URL) {
         guard currentURL != url else {
@@ -31,10 +37,14 @@ final class PlaybackController: ObservableObject {
         currentURL = url
         didFailCurrent = false
         didStallCurrent = false
+        applyPlayerTuning()
         let item = AVPlayerItem(url: url)
+        applyItemTuning(item)
         observe(item)
         observeTimeControl()
         player.replaceCurrentItem(with: item)
+        // AVPlayer already starts live HLS near the live edge. Seeking here
+        // would drop the forward buffer and can stall startup.
         player.play()
     }
 
@@ -43,6 +53,9 @@ final class PlaybackController: ObservableObject {
         if player.timeControlStatus == .playing {
             player.pause()
         } else {
+            // Resume from the paused playhead. A live-edge seek on unpause
+            // is not reliable until seekable ranges refresh, and it can
+            // empty the 6-second cushion.
             player.play()
         }
     }
@@ -148,6 +161,16 @@ final class PlaybackController: ObservableObject {
         disarmStallTimer()
         allowIdleSleep()
         onStalled?()
+    }
+
+    private func applyPlayerTuning() {
+        player.automaticallyWaitsToMinimizeStalling = liveTuning.automaticallyWaitsToMinimizeStalling
+    }
+
+    private func applyItemTuning(_ item: AVPlayerItem) {
+        item.preferredForwardBufferDuration = liveTuning.preferredForwardBufferDuration
+        item.canUseNetworkResourcesForLiveStreamingWhilePaused =
+            liveTuning.canUseNetworkResourcesForLiveStreamingWhilePaused
     }
 
     private func allowIdleSleep() {
