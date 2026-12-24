@@ -15,7 +15,7 @@ Locked checks before a TestFlight or App Store submission. A row is done only wh
 - [ ] YouTube and non-`https` URLs are rejected and never become the current item.
 - [ ] `DefaultStreams.json` contains only URLs that were fetched in this change and returned HTTP 200 `#EXTM3U` with playable variant playlists. Empty slots stay `null`.
 - [ ] The NASA+ slot is the verified NASA+ linear master. Launch Broadcast stays empty until a live direct HLS URL is discovered, a media key resolves, or `catalog/streams.json` publishes a rights-cleared `.m3u8`.
-- [ ] A fresh install with no catalog override fetches `https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/streams.json`. Offline, the app keeps the cached catalog or bundled `DefaultStreams.json`.
+- [ ] A fresh install with no catalog override fetches `https://padwatch-catalog.alexbeard903.workers.dev/streams.json`. Offline, the app keeps the cached catalog or bundled `DefaultStreams.json`.
 - [ ] An optional X API token stays in the Keychain and is sent only as an `Authorization` header for a configured media key.
 
 ## No-launch completeness (Guidelines 2.1 and 4.2)

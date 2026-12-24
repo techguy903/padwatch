@@ -4,24 +4,24 @@ import Foundation
 final class StubHTTP: HTTPFetching, @unchecked Sendable {
     struct Route {
         var match: @Sendable (URLRequest) -> Bool
-        var result: Result<(Data, Int), Error>
+        var result: Result<(Data, Int, [String: String]?), Error>
     }
 
     private let lock = NSLock()
     private var routes: [Route] = []
     private(set) var requests: [URLRequest] = []
 
-    func add(url: URL, status: Int = 200, body: Data) {
-        add(match: { $0.url == url }, status: status, body: body)
+    func add(url: URL, status: Int = 200, body: Data, headers: [String: String]? = nil) {
+        add(match: { $0.url == url }, status: status, body: body, headers: headers)
     }
 
-    func add(matching substring: String, status: Int = 200, body: Data) {
-        add(match: { $0.url?.absoluteString.contains(substring) == true }, status: status, body: body)
+    func add(matching substring: String, status: Int = 200, body: Data, headers: [String: String]? = nil) {
+        add(match: { $0.url?.absoluteString.contains(substring) == true }, status: status, body: body, headers: headers)
     }
 
-    func add(match: @escaping @Sendable (URLRequest) -> Bool, status: Int = 200, body: Data) {
+    func add(match: @escaping @Sendable (URLRequest) -> Bool, status: Int = 200, body: Data, headers: [String: String]? = nil) {
         lock.lock()
-        routes.append(Route(match: match, result: .success((body, status))))
+        routes.append(Route(match: match, result: .success((body, status, headers))))
         lock.unlock()
     }
 
@@ -41,9 +41,9 @@ final class StubHTTP: HTTPFetching, @unchecked Sendable {
         guard let route else {
             throw URLError(.badURL)
         }
-        let (data, status) = try route.result.get()
+        let (data, status, headers) = try route.result.get()
         let url = request.url ?? URL(string: "https://padwatch.invalid/")!
-        guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else {
+        guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers) else {
             throw URLError(.badServerResponse)
         }
         return (data, response)
