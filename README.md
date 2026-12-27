@@ -1,10 +1,10 @@
-# PadWatch
+# Liftoff TV
 
-PadWatch is an unofficial tvOS 17+ app for watching a launch countdown and direct HLS video on Apple TV. The interface is a dark 10-foot layout: a large `T-` / `LIVE` / `T+` countdown, a `GO` / `HOLD` / `SCRUBBED` status pill, a default-focused **Watch Live** button, a horizontal Streams shelf, a four-tile Starbase conditions strip, and up to two Upcoming schedule cards below the fold.
+Liftoff TV is an unofficial tvOS 17+ app for watching a launch countdown and direct HLS video on Apple TV. The interface is a dark 10-foot layout: a large `T-` / `LIVE` / `T+` countdown, a `GO` / `HOLD` / `SCRUBBED` status pill, a default-focused **Watch Live** button, a horizontal Streams shelf, a four-tile Starbase conditions strip, and up to two Upcoming schedule cards below the fold.
 
 Playback stays inside the app. There is no web view, no YouTube handoff, and no scraping of social posts. Streams play only when a direct `https` HLS URL is configured, or when an optional X API bearer token resolves a media key that you configured.
 
-PadWatch has no analytics, no tracking, no ads, and no account. The privacy policy is [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md). App Store copy and review notes are [docs/APP_STORE_METADATA.md](docs/APP_STORE_METADATA.md).
+Liftoff TV has no analytics, no tracking, no ads, and no account. The privacy policy is [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md). App Store copy and review notes are [docs/APP_STORE_METADATA.md](docs/APP_STORE_METADATA.md).
 
 ## Architecture
 
@@ -26,7 +26,7 @@ Packages/PadWatchCore/      Swift package, macOS 14 and tvOS 17
 - Starbase Conditions and the SpaceX launch schedule refresh on cold launch, on return to the foreground, and every 5 minutes while the app is active. All four Starbase Conditions feeds use a 5-minute cache TTL, and each 5-minute tick force-revalidates those feeds so a timer that fires a second or two before `fetchedAt + 300s` still updates `Last updated`. Launch Library stays on a 7-minute TTL and is not force-refreshed on automatic ticks. A quick app switch still honors cache TTLs and does not spam those APIs. Overlapping refreshes are dropped while one is already in flight.
 - `StreamSource` and `StreamFallbackStateMachine`: `liveHLS` → `replayOrStandby` → `countdownSlate`.
 - The built-in catalog has two slots: Launch Broadcast and NASA+. YouTube and non-https URLs are rejected. The NASA+ slot ships the verified NASA+ linear master (`NASAPrime` / `NASAPlus`). Launch Broadcast stays on standby until a live direct HLS URL is discovered, a media key resolves, or the hosted catalog publishes a direct `.m3u8`. `StreamProvider.publicPlaylist` remains for custom remote catalogs.
-- Out of the box, every Apple TV fetches the hosted catalog at `https://padwatch-catalog.alexbeard903.workers.dev/streams.json` (same `entries` shape as `DefaultStreams.json`). That Cloudflare Worker auto-detects a live SpaceX X broadcast and still honors a manual override in `catalog/streams.json`. The Worker responds with `Cache-Control: no-store, max-age=0`. The app caches the catalog on disk for 60 seconds and refreshes on launch, on return to the foreground, every 75 seconds while the app is active, and immediately on manual Refresh, so a Home-screen SpaceX card can flip from `STANDBY` to `LIVE` when a live `.m3u8` is published. A direct HTTPS `.m3u8` on `launch-broadcast` plays without an X API bearer token. If the remote catalog is unreachable, PadWatch keeps the last cached catalog, then falls back to bundled `DefaultStreams.json`. A previously saved `https` JSON catalog override still replaces the hosted URL. Worker source and deploy notes are in [cloudflare/README.md](cloudflare/README.md).
+- Out of the box, every Apple TV fetches the hosted catalog at `https://padwatch-catalog.alexbeard903.workers.dev/streams.json` (same `entries` shape as `DefaultStreams.json`). That Cloudflare Worker auto-detects a live SpaceX X broadcast and still honors a manual override in `catalog/streams.json`. The Worker responds with `Cache-Control: no-store, max-age=0`. The app caches the catalog on disk for 60 seconds and refreshes on launch, on return to the foreground, every 75 seconds while the app is active, and immediately on manual Refresh, so a Home-screen SpaceX card can flip from `STANDBY` to `LIVE` when a live `.m3u8` is published. A direct HTTPS `.m3u8` on `launch-broadcast` plays without an X API bearer token. If the remote catalog is unreachable, Liftoff TV keeps the last cached catalog, then falls back to bundled `DefaultStreams.json`. A previously saved `https` JSON catalog override still replaces the hosted URL. Worker source and deploy notes are in [cloudflare/README.md](cloudflare/README.md).
 - Native NASA+ live events are published separately at `catalog/nasa-plus.json` (hosted default `https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/nasa-plus.json`). `scripts/sync_nasa_plus_catalog.py` polls `https://plus.nasa.gov/wp-json/wp/v2/scheduled_video`, keeps `scheduled_video` posts linked on `plus.nasa.gov`, drops YouTube-only rows, and writes the same `entries` shape plus optional `scheduledStartISO8601` / `description` / `sourceURL`. Run it from a scheduled routine; this repo does not use GitHub Actions for the sync.
 - Live SpaceX discovery checks the hero launch webcast metadata, then `https://www.spacex.com/launches/` and the public webcast JSON that page loads. A discovered X broadcast id is resolved through the official API when a Keychain token is saved. Watch Live prefers a live Launch Broadcast, then NASA+. With no live SpaceX HLS, Launch Broadcast stays on standby and Watch Live falls through to NASA+.
 - Optional X API bearer token in the Keychain (`KeychainTokenStore`). It is sent only as an `Authorization` header to `https://api.x.com/1.1/live_video_stream/status/{mediaKey}.json` when a catalog entry has a media key or discovery finds an X broadcast id. The token is not logged. About no longer shows a token field.
@@ -87,7 +87,7 @@ The checked-in project uses Xcode automatic signing and does not set a developme
 
 TestFlight needs a paid Apple Developer Program membership. The membership shows the Team ID.
 
-1. Select the PadWatch target, choose that team, and allow automatic signing for the device archive.
+1. Select the PadWatch target, choose that team, and allow automatic signing for the device archive. The installed app appears as Liftoff TV.
 2. Archive for Any Apple TV Device (`generic/platform=tvOS`) with Product → Archive.
 3. Distribute App → App Store Connect. The command-line equivalent, after the Team ID is filled in:
 
@@ -100,20 +100,20 @@ xcodebuild -exportArchive \
 ```
 
 4. In App Store Connect, add the build to TestFlight and invite testers.
-5. On the Apple TV, open TestFlight, sign in with the tester Apple ID, and install PadWatch.
+5. On the Apple TV, open TestFlight, sign in with the tester Apple ID, and install Liftoff TV.
 
 ### Free 7-day Xcode sideload
 
-Xcode can sign PadWatch with the Personal Team from a free Apple ID and copy it over Wi-Fi to an Apple TV paired with that Mac. There is no TestFlight and no App Store listing on this path. The free development profile lasts 7 days. When it expires, the Apple TV will not launch the app until you run it from Xcode again. The Mac and the Apple TV have to be on the same Wi-Fi network. If Xcode will not register the Apple TV on a Personal Team, use the paid membership above.
+Xcode can sign the PadWatch target with the Personal Team from a free Apple ID and copy Liftoff TV over Wi-Fi to an Apple TV paired with that Mac. There is no TestFlight and no App Store listing on this path. The free development profile lasts 7 days. When it expires, the Apple TV will not launch the app until you run it from Xcode again. The Mac and the Apple TV have to be on the same Wi-Fi network. If Xcode will not register the Apple TV on a Personal Team, use the paid membership above.
 
 1. On the Apple TV, open Settings → Remotes and Devices → Remote App and Devices and leave that screen up.
 2. On the Mac, open Xcode → Window → Devices and Simulators, select the Apple TV, and enter the pairing code shown on the TV.
 3. Select the PadWatch scheme and the paired Apple TV as the run destination. Set the signing team to your Personal Team.
-4. Product → Run. Xcode installs PadWatch over Wi-Fi.
+4. Product → Run. Xcode installs Liftoff TV over Wi-Fi.
 
 ## App Store review notes
 
-- The product name is PadWatch and the bundle id is `com.padwatch.tvos`. The name, bundle id, and icon art do not use SpaceX, Starship, Falcon, or SpaceX logos. Guideline 5.2.1: About states that PadWatch is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX.
+- The product name is Liftoff TV and the bundle id is `com.padwatch.tvos`. The name, bundle id, and icon art do not use SpaceX, Starship, Falcon, NASA, or SpaceX or NASA logos. Guideline 5.2.1: About states that Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA.
 - Schedule names come from the public Launch Library feed and can contain third-party vehicle names. That text is data, not the app's brand.
 - No `WKWebView`, no YouTube redirect, and no social-post scraping. HLS URLs are configured, discovered as direct `.m3u8` playlists, or resolved from a media key / X broadcast id with a user-supplied token.
 - Launch Library 2, NWS, Open-Meteo, the Starbase beach-and-road page, the FAA TFR list, and SpaceX public launch webcast metadata are free public endpoints. The app does not call a paid API.

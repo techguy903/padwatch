@@ -1,12 +1,12 @@
-# PadWatch Public App Store & MVP QA checklist
+# Liftoff TV Public App Store & MVP QA checklist
 
 Locked checks before a TestFlight or App Store submission. A row is done only when it was exercised on an Apple TV, not only in the simulator.
 
 ## Trademark hygiene (Guideline 5.2.1)
 
-- [ ] The product name on the home screen and in App Store Connect is PadWatch. The bundle id is `com.padwatch.tvos`.
-- [ ] The app icon, top shelf art, and in-app branding do not use SpaceX, Starship, Falcon, or SpaceX logos or trade dress.
-- [ ] Settings → About shows the unofficial disclaimer: PadWatch is not affiliated with, endorsed by, or sponsored by SpaceX.
+- [ ] The product name on the home screen and in App Store Connect is Liftoff TV. The bundle id is `com.padwatch.tvos`.
+- [ ] The app icon, top shelf art, and in-app branding do not use SpaceX, Starship, Falcon, NASA, or SpaceX or NASA logos or trade dress.
+- [ ] Settings → About shows the unofficial disclaimer: Liftoff TV is not affiliated with, endorsed by, or sponsored by SpaceX or NASA.
 - [ ] Launch titles that contain a third-party vehicle name are shown as schedule data, not as the app's own brand.
 
 ## Stream rights (Guideline 5.2.3)
@@ -31,7 +31,7 @@ Locked checks before a TestFlight or App Store submission. A row is done only wh
 - [ ] Forcing one feed to fail leaves the other three on screen with their previous values.
 - [ ] A stale tile is labeled as cached and does not blank a fresh sibling.
 - [ ] Pulling the app forward again refreshes each feed on its own TTL. A failed refresh keeps the last good payload and its original timestamp.
-- [ ] Leaving PadWatch on Home for more than 5 minutes updates Starbase Conditions and the launch schedule (including a NET slip) without relaunching. A quick trip to the Apple TV home screen does not stack extra refreshes.
+- [ ] Leaving Liftoff TV on Home for more than 5 minutes updates Starbase Conditions and the launch schedule (including a NET slip) without relaunching. A quick trip to the Apple TV home screen does not stack extra refreshes.
 
 ## Siri Remote focus and Menu stack
 

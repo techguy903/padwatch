@@ -1,6 +1,6 @@
-# PadWatch App Store Connect metadata
+# Liftoff TV App Store Connect metadata
 
-Paste-ready copy for the tvOS listing. The product name is PadWatch. The bundle id is `com.padwatch.tvos`. PadWatch is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX. Do not add SpaceX, Starship, Falcon, or a SpaceX logo to the name, subtitle, icon, or keywords.
+Paste-ready copy for the tvOS listing. The product name is Liftoff TV. The bundle id is `com.padwatch.tvos`. Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Do not add SpaceX, Starship, Falcon, NASA, or a SpaceX or NASA logo to the name, subtitle, icon, or keywords.
 
 Support URL: `https://github.com/techguy903/padwatch`
 
@@ -12,7 +12,7 @@ The repository README links to `docs/PRIVACY_POLICY.md`.
 
 | Field | Limit | Copy |
 | --- | --- | --- |
-| Name | 30 | PadWatch |
+| Name | 30 | Liftoff TV |
 | Subtitle | 30 | Countdown and direct video |
 | Primary category | | Utilities |
 | Secondary category | | Weather |
@@ -31,9 +31,9 @@ Unofficial Apple TV countdown with direct HLS playback and public weather, beach
 ### Description
 
 ```
-PadWatch is an unofficial Apple TV app for a launch countdown, direct video, and public conditions near Boca Chica.
+Liftoff TV is an unofficial Apple TV app for a launch countdown, direct video, and public conditions near Boca Chica.
 
-PadWatch is not affiliated with, endorsed by, or sponsored by SpaceX. It does not use SpaceX logos. Names that appear on the countdown come from a public schedule and are shown as data, not as this app's brand.
+Liftoff TV is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. It does not use SpaceX or NASA logos. Names that appear on the countdown come from a public schedule and are shown as data, not as this app's brand.
 
 Watch a large countdown and a GO, HOLD, or SCRUBBED status. Watch Live plays a live launch broadcast when a direct https HLS address is discovered, otherwise a bundled public NASA+ live HLS stream, so there is a picture between launches with no account and no setup.
 
@@ -68,7 +68,7 @@ Answer the questionnaire for no objectionable content:
 Paste into App Review Information. The reviewer can exercise the app on first launch with no account and no token.
 
 ```
-PadWatch is an unofficial tvOS app (bundle id com.padwatch.tvos). It is not affiliated with, endorsed by, or sponsored by SpaceX. Settings → About states that on the device. The icon and top shelf art use an original PadWatch wordmark and do not use SpaceX logos.
+Liftoff TV is an unofficial tvOS app (bundle id com.padwatch.tvos). It is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Settings → About states that on the device. The icon and top shelf art use an original Liftoff TV mark and do not use SpaceX or NASA logos.
 
 No login is required. On launch, Watch Live is focused. Select plays video immediately.
 

@@ -61,11 +61,11 @@ struct HorizonGlow: View {
 
 enum LegalCopy {
     static let unofficialDisclaimer = """
-    Unofficial. PadWatch is not affiliated with, endorsed by, or sponsored by SpaceX.
+    Unofficial. Liftoff TV is not affiliated with, endorsed by, or sponsored by SpaceX or NASA.
     """
 
     static let aboutSummary = """
-    PadWatch is built for the big screen. Live launch streams, real-time T-minus \
+    Liftoff TV is built for the big screen. Live launch streams, real-time T-minus \
     countdowns in your local time zone, and live Starbase pad and weather conditions \
     come together in one clean Apple TV experience.
     """
