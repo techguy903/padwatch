@@ -22,7 +22,7 @@ Locked checks before a TestFlight or App Store submission. A row is done only wh
 
 - [ ] Cold launch with no upcoming orbital flight still shows the countdown shell, the status pill, Watch Live, the streams shelf, and all four condition tiles.
 - [ ] Watch Live plays a live SpaceX direct HLS stream when one is discovered, otherwise the bundled NASA+ HLS stream, without any user-entered URL.
-- [ ] A failed, ended, or 15-second stalled stream replaces the spinner with the fallback slate. Switch to Backup is focused.
+- [ ] A failed, ended, or 15-second stalled stream replaces the spinner with the fallback slate. Switch to NASA+ (or Switch Stream) is focused, with Back to Home beside it.
 - [ ] Switching streams, pinning the mini HUD, and returning Home still works when the schedule is empty.
 
 ## Four feeds, cached independently
@@ -49,6 +49,6 @@ Run on Apple TV 4K at 1080p, tvOS 17 or newer, for a full evening with the netwo
 - [ ] `swift test` in `Packages/PadWatchCore` is green, and the unsigned `appletvsimulator` build succeeds.
 - [ ] Watch the bundled NASA+ stream for at least 15 minutes. The display stays awake while video is playing.
 - [ ] Leave playback (Menu) and let a stream play to completion. The Apple TV is allowed to sleep again after end, stall fallback, or dismiss.
-- [ ] Pull the network for more than 15 seconds during playback. The fallback slate appears with Switch to Backup, not an endless spinner.
-- [ ] Rejoin the network, Switch to Backup, and confirm the shelf stays a single horizontal row with three or four feeds.
+- [ ] Pull the network for more than 15 seconds during playback. The fallback slate appears with Switch to NASA+ or Switch Stream, not an endless spinner.
+- [ ] Rejoin the network, switch streams from the slate, and confirm the shelf stays a single horizontal row with three or four feeds.
 - [ ] Confirm About, the unofficial disclaimer, and the four condition tiles after the soak. No tile is blank because a sibling failed.

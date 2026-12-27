@@ -335,6 +335,16 @@ public struct StreamFallbackStateMachine: Equatable, Sendable {
         catalog.indices.contains(index) ? catalog[index] : nil
     }
 
+    /// Another catalog entry that is live with a playable direct HLS URL.
+    public var liveFallback: StreamSource? {
+        let currentID = current?.id
+        return catalog.first { source in
+            source.id != currentID
+                && source.badge == .live
+                && StreamURLPolicy.directHLS(source.hlsURL) != nil
+        }
+    }
+
     public static func phase(for source: StreamSource) -> StreamPhase {
         if source.badge == .live, StreamURLPolicy.directHLS(source.hlsURL) != nil {
             return .liveHLS(source)

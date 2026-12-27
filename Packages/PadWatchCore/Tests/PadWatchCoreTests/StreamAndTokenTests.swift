@@ -56,6 +56,23 @@ final class StreamAndTokenTests: XCTestCase {
         XCTAssertEqual(source.badge, .standby)
     }
 
+    func testLiveFallbackFindsAnotherLiveHLSSource() {
+        let machine = StreamFallbackStateMachine(catalog: [
+            source(id: "spacex", badge: .standby, hls: nil, standby: nil),
+            source(id: "nasa", badge: .live, hls: "https://media.example.com/nasa.m3u8", standby: nil)
+        ])
+        XCTAssertEqual(machine.phase, .countdownSlate(.noLiveStream))
+        XCTAssertEqual(machine.liveFallback?.id, "nasa")
+    }
+
+    func testLiveFallbackIsNilWhenNoOtherLiveHLSExists() {
+        let machine = StreamFallbackStateMachine(catalog: [
+            source(id: "spacex", badge: .standby, hls: nil, standby: nil),
+            source(id: "nasa", badge: .standby, hls: nil, standby: "https://media.example.com/nasa.m3u8")
+        ])
+        XCTAssertNil(machine.liveFallback)
+    }
+
     func testSwitchToBackupAdvancesAndWraps() {
         var machine = StreamFallbackStateMachine(catalog: [
             source(id: "a", hls: nil, standby: nil),
