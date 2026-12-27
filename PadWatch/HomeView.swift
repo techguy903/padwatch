@@ -338,6 +338,9 @@ private struct HomeHeroBlock: View {
                     .accessibilityIdentifier("home.net")
             }
         }
+        .padding(layout.conditionCardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .solidHomeCard(cornerRadius: layout.conditionCardCornerRadius)
     }
 }
 

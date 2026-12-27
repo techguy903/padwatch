@@ -180,6 +180,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             verticalMargin * 2
             + type(36) + space(4) + type(23)
             + sectionSpacing
+            + space(20) * 2
             + type(50) + space(10) + type(32) + space(6) + type(23)
             + sectionSpacing
             + size(64) + space(16)
@@ -261,7 +262,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     private static func uncompressedEstimate(scale: Double) -> Double {
         // Height of the live Home dashboard at this type scale, excluding margins
         // and the below-the-fold Upcoming row.
-        (36 + 4 + 23 + 50 + 10 + 32 + 6 + 23 + 64 + 16 + 29 + 8 + 72 + 28 + 29 + 8 + 230) * scale
+        (36 + 4 + 23 + 20 + 20 + 50 + 10 + 32 + 6 + 23 + 64 + 16 + 29 + 8 + 72 + 28 + 29 + 8 + 230) * scale
             + 18 * 4 * scale
     }
 }

@@ -14,6 +14,8 @@ enum Theme {
     static let background = Color(hex: 0x000000)
     static let card = Color(hex: 0x16181C)
     static let stroke = Color(hex: 0x2F3336)
+    /// Resting hairline on solid Home cards. Reads as a crisp edge over `#16181C` and `#000000`.
+    static let cardHairline = Color(white: 0.6, opacity: 0.25)
     static let primaryText = Color(hex: 0xF0F0FA)
     static let muted = Color(hex: 0xA7A9AC)
     /// Quiet freshness timestamps, readable at 10 feet without competing with tile values.
@@ -139,8 +141,8 @@ struct LiquidGlassCardModifier: ViewModifier {
     }
 }
 
-/// Opaque Home card chrome for Starbase Conditions and Upcoming launch cards.
-/// Flat `Theme.card` (`#16181C`) fill and a 1pt `Theme.stroke` (`#2F3336`) border.
+/// Opaque Home card chrome for the Countdown Hero, Starbase Conditions, and Upcoming cards.
+/// Flat `Theme.card` (`#16181C`) fill and a 1pt `Theme.cardHairline` border.
 struct SolidHomeCardModifier: ViewModifier {
     var cornerRadius: CGFloat = 22
 
@@ -152,7 +154,7 @@ struct SolidHomeCardModifier: ViewModifier {
         content
             .background(Theme.card, in: shape)
             .overlay {
-                shape.strokeBorder(Theme.stroke, lineWidth: 1)
+                shape.strokeBorder(Theme.cardHairline, lineWidth: 1)
             }
             .clipShape(shape)
     }
@@ -324,8 +326,8 @@ extension View {
     }
 }
 
-/// Focus chrome for large Home cards. Keeps the solid card fill and type
-/// intact, then draws the same 3pt light border and X Blue glow as the buttons.
+/// Focus chrome for large Home cards. Keeps the `#16181C` fill and `#F0F0FA` type
+/// intact, then draws a 2pt `#1D9BF0` accent border and X Blue glow.
 struct PadWatchCardButtonStyle: ButtonStyle {
     var cornerRadius: CGFloat = 22
 
@@ -352,8 +354,8 @@ private struct PadWatchCardButtonChrome: View {
         configuration.label
             .overlay {
                 shape.strokeBorder(
-                    isFocused ? Theme.primaryText : Color.clear,
-                    lineWidth: isFocused ? 3 : 0
+                    isFocused ? Theme.accent : Color.clear,
+                    lineWidth: isFocused ? 2 : 0
                 )
             }
             .contentShape(shape)
