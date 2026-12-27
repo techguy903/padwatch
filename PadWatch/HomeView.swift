@@ -656,7 +656,7 @@ struct ConditionTile: View {
         }
         .padding(layout.conditionCardPadding)
         .frame(maxWidth: .infinity, minHeight: layout.conditionCardMinHeight, alignment: .topLeading)
-        .liquidGlassCard(cornerRadius: layout.conditionCardCornerRadius)
+        .solidHomeCard(cornerRadius: layout.conditionCardCornerRadius)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
@@ -758,7 +758,7 @@ private struct UpcomingLaunchCard: View {
         }
         .padding(layout.conditionCardPadding)
         .frame(maxWidth: .infinity, minHeight: layout.upcomingCardMinHeight, alignment: .topLeading)
-        .liquidGlassCard(cornerRadius: layout.conditionCardCornerRadius)
+        .solidHomeCard(cornerRadius: layout.conditionCardCornerRadius)
     }
 
     private var timingTag: String {

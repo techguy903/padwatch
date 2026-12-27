@@ -139,6 +139,25 @@ struct LiquidGlassCardModifier: ViewModifier {
     }
 }
 
+/// Opaque Home card chrome for Starbase Conditions and Upcoming launch cards.
+/// Flat `Theme.card` (`#16181C`) fill and a 1pt `Theme.stroke` (`#2F3336`) border.
+struct SolidHomeCardModifier: ViewModifier {
+    var cornerRadius: CGFloat = 22
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .background(Theme.card, in: shape)
+            .overlay {
+                shape.strokeBorder(Theme.stroke, lineWidth: 1)
+            }
+            .clipShape(shape)
+    }
+}
+
 struct LiquidGlassCapsuleModifier: ViewModifier {
     var tint: Color
 
@@ -284,6 +303,10 @@ extension View {
         modifier(LiquidGlassCardModifier(cornerRadius: cornerRadius, tint: tint))
     }
 
+    func solidHomeCard(cornerRadius: CGFloat = 22) -> some View {
+        modifier(SolidHomeCardModifier(cornerRadius: cornerRadius))
+    }
+
     func liquidGlassCapsule(tint: Color) -> some View {
         modifier(LiquidGlassCapsuleModifier(tint: tint))
     }
@@ -301,7 +324,7 @@ extension View {
     }
 }
 
-/// Focus chrome for large Home cards. Keeps the Liquid Glass fill and type
+/// Focus chrome for large Home cards. Keeps the solid card fill and type
 /// intact, then draws the same 3pt light border and X Blue glow as the buttons.
 struct PadWatchCardButtonStyle: ButtonStyle {
     var cornerRadius: CGFloat = 22
