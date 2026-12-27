@@ -15,7 +15,7 @@ public enum PlayerStatusCopy {
             switch reason {
             case .noLiveStream:
                 if let name {
-                    return "Standing by: \(name)"
+                    return "Standing by: \(standbyStreamTitle(name))"
                 }
                 return "Standing by"
             case .playbackFailed:
@@ -30,6 +30,23 @@ public enum PlayerStatusCopy {
                 return "Broadcast ended"
             }
         }
+    }
+
+    /// Standby slate stream name. Appends `Stream` when the catalog title does not already include it.
+    public static func standbyStreamTitle(_ title: String) -> String {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.range(of: "stream", options: .caseInsensitive) != nil {
+            return name
+        }
+        return "\(name) Stream"
+    }
+
+    /// Primary standby-slate action. Names a live fallback when one exists.
+    public static func backupButtonTitle(liveFallbackTitle: String?) -> String {
+        if let name = sanitizedTitle(liveFallbackTitle) {
+            return "Switch to \(name)"
+        }
+        return "Switch Stream"
     }
 
     private static func sanitizedTitle(_ title: String?) -> String? {

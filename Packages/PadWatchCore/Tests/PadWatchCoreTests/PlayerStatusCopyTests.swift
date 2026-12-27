@@ -16,11 +16,40 @@ final class PlayerStatusCopyTests: XCTestCase {
     func testCountdownSlateNoLiveStreamUsesStandingBy() {
         XCTAssertEqual(
             PlayerStatusCopy.label(phase: .countdownSlate(.noLiveStream), title: "SpaceX"),
-            "Standing by: SpaceX"
+            "Standing by: SpaceX Stream"
+        )
+        XCTAssertEqual(
+            PlayerStatusCopy.label(phase: .countdownSlate(.noLiveStream), title: "NASA+"),
+            "Standing by: NASA+ Stream"
+        )
+        XCTAssertEqual(
+            PlayerStatusCopy.label(phase: .countdownSlate(.noLiveStream), title: "NASA+ Stream"),
+            "Standing by: NASA+ Stream"
         )
         XCTAssertEqual(
             PlayerStatusCopy.label(phase: .countdownSlate(.noLiveStream), title: nil),
             "Standing by"
+        )
+    }
+
+    func testStandbyStreamTitleAppendsStreamWhenMissing() {
+        XCTAssertEqual(PlayerStatusCopy.standbyStreamTitle("SpaceX"), "SpaceX Stream")
+        XCTAssertEqual(PlayerStatusCopy.standbyStreamTitle("NASA+"), "NASA+ Stream")
+        XCTAssertEqual(PlayerStatusCopy.standbyStreamTitle("SpaceX Stream"), "SpaceX Stream")
+    }
+
+    func testBackupButtonTitleNamesLiveFallback() {
+        XCTAssertEqual(
+            PlayerStatusCopy.backupButtonTitle(liveFallbackTitle: "NASA+"),
+            "Switch to NASA+"
+        )
+        XCTAssertEqual(
+            PlayerStatusCopy.backupButtonTitle(liveFallbackTitle: nil),
+            "Switch Stream"
+        )
+        XCTAssertEqual(
+            PlayerStatusCopy.backupButtonTitle(liveFallbackTitle: "  "),
+            "Switch Stream"
         )
     }
 

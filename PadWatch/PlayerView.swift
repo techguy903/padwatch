@@ -9,6 +9,7 @@ enum PlayerOverlay: Equatable {
 enum PlayerFocus: Hashable {
     case video
     case backup
+    case home
     case stream(String)
     case pin
 }
@@ -118,15 +119,24 @@ struct PlayerView: View {
 
     private var fallbackSlate: some View {
         VStack(spacing: 22) {
-            Text(model.countdown.signText)
-                .font(.system(size: 50, weight: .bold, design: .rounded))
-                .foregroundStyle(Theme.accent)
-            if !model.countdown.digitsText.isEmpty {
-                Text(model.countdown.digitsText)
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                Text(model.countdown.signText)
                     .font(.system(size: 50, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.primaryText)
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if !model.countdown.digitsText.isEmpty {
+                    Text(model.countdown.digitsText)
+                        .font(.system(size: 50, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.primaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("player.countdown")
+            .accessibilityLabel(model.countdown.heroText)
             Text(slateReason)
                 .font(.title3)
                 .foregroundStyle(Theme.muted)
@@ -135,19 +145,35 @@ struct PlayerView: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.primaryText)
                 .accessibilityIdentifier("player.nowPlaying")
-            Button {
-                model.switchToBackup()
-            } label: {
-                Text("Switch to Backup")
-                    .font(.title2.weight(.bold))
-                    .frame(minWidth: 420, minHeight: 68)
+            HStack(spacing: 18) {
+                Button {
+                    switchFromStandby()
+                } label: {
+                    Text(backupButtonTitle)
+                        .font(.title2.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(minWidth: 300, minHeight: 68)
+                }
+                .liquidGlassProminentButton()
+                .focused($focus, equals: .backup)
+                .accessibilityIdentifier("player.switchToBackup")
+                Button {
+                    dismiss()
+                } label: {
+                    Text("Back to Home")
+                        .font(.title2.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(minWidth: 280, minHeight: 68)
+                }
+                .liquidGlassSecondaryButton()
+                .focused($focus, equals: .home)
+                .accessibilityIdentifier("player.backToHome")
             }
-            .liquidGlassProminentButton()
-            .focused($focus, equals: .backup)
-            .accessibilityIdentifier("player.switchToBackup")
         }
         .padding(48)
-        .frame(maxWidth: 920)
+        .frame(maxWidth: 980)
         .liquidGlassCard(cornerRadius: 32)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("player.fallbackSlate")
@@ -297,6 +323,18 @@ struct PlayerView: View {
 
     private var statusLabel: String {
         PlayerStatusCopy.label(phase: model.machine.phase, title: model.machine.current?.title)
+    }
+
+    private var backupButtonTitle: String {
+        PlayerStatusCopy.backupButtonTitle(liveFallbackTitle: model.machine.liveFallback?.title)
+    }
+
+    private func switchFromStandby() {
+        if let fallback = model.machine.liveFallback {
+            model.activateStream(fallback.id)
+        } else {
+            model.switchToBackup()
+        }
     }
 
     private var slateReason: String {
