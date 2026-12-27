@@ -1,12 +1,12 @@
 {
   "images" : [
     {
-      "filename" : "back.png",
+      "filename" : "HomeScreen-Back.png",
       "idiom" : "tv",
       "scale" : "1x"
     },
     {
-      "filename" : "back@2x.png",
+      "filename" : "HomeScreen-Back@2x.png",
       "idiom" : "tv",
       "scale" : "2x"
     }

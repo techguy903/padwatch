@@ -265,7 +265,7 @@ private struct HomeHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: layout.headerStackSpacing) {
-                Text("PadWatch")
+                Text("Liftoff TV")
                     .font(.system(size: brandSize, weight: .bold))
                     .foregroundStyle(Theme.primaryText)
                     .lineLimit(1)

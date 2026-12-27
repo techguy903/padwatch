@@ -24,7 +24,7 @@ public enum FeedError: Error, Equatable, Sendable {
 }
 
 public enum HTTP {
-    public static let userAgent = "PadWatch/1.0 (https://github.com/techguy903/padwatch; unofficial)"
+    public static let userAgent = "LiftoffTV/1.0 (https://github.com/techguy903/padwatch; unofficial)"
 
     public static func validate(_ response: HTTPURLResponse, data: Data) throws -> Data {
         guard (200 ..< 300).contains(response.statusCode) else {

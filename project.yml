@@ -28,7 +28,7 @@ targets:
         PRODUCT_NAME: PadWatch
         TARGETED_DEVICE_FAMILY: "3"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: PadWatch
+        INFOPLIST_KEY_CFBundleDisplayName: Liftoff TV
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
