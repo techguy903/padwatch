@@ -37,6 +37,7 @@ struct SettingsView: View {
                     }
                     .padding(22)
                     .liquidGlassCard()
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("settings.aboutCard")
                 }
                 .padding(.horizontal, TVOverscan.horizontal)

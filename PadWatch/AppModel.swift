@@ -8,6 +8,7 @@ final class AppModel: ObservableObject {
     @Published var countdown: CountdownSnapshot
     @Published var conditions: StarbaseConditions
     @Published var streams: [StreamSource] = []
+    @Published var nasaPlusEvents: [StreamCatalogEntry] = []
     @Published var machine: StreamFallbackStateMachine
     @Published var catalogURL: String = ""
     @Published var scheduleState: FeedLoadState = .loading
@@ -182,9 +183,27 @@ final class AppModel: ObservableObject {
         )
         let streams = [
             StreamSource(id: "launch-broadcast", title: "SpaceX", subtitle: nil, provider: .xBroadcast, badge: .standby),
-            StreamSource(id: "nasa-plus", title: "NASA+", subtitle: nil, provider: .nasaPlus, badge: .standby)
+            StreamSource(
+                id: "nasa-plus",
+                title: "NASA+",
+                subtitle: "U.S. Spacewalk 102",
+                provider: .nasaPlus,
+                hlsURL: URL(string: "https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8"),
+                badge: .live,
+                description: "ISS Exterior Maintenance · Started 42 min ago"
+            )
         ]
         model.streams = streams
+        model.nasaPlusEvents = [
+            StreamCatalogEntry(
+                id: "nasa-plus-u-s-spacewalk-102",
+                title: "U.S. Spacewalk 102",
+                subtitle: "NASA+",
+                provider: .nasaPlus,
+                scheduledStartISO8601: ISO8601DateFormatter().string(from: now.addingTimeInterval(4 * 24 * 60 * 60)),
+                description: "ISS Exterior Maintenance · Started 42 min ago"
+            )
+        ]
         model.machine = StreamFallbackStateMachine(catalog: streams)
         model.tick()
         model.startTicker()
@@ -324,6 +343,7 @@ final class AppModel: ObservableObject {
         var updated = machine
         updated.replaceCatalog(sources)
         machine = updated
+        nasaPlusEvents = await NASAPlusScheduleFeedClient(http: backend.http).load()
     }
 
     func watchPreferred() {

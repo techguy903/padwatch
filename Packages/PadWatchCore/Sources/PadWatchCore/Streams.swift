@@ -19,6 +19,8 @@ public struct StreamSource: Codable, Equatable, Identifiable, Sendable {
     public var hlsURL: URL?
     public var standbyURL: URL?
     public var badge: StreamBadge
+    /// Optional NASA+ program description used by the Home focus preview.
+    public var description: String?
 
     public init(
         id: String,
@@ -27,7 +29,8 @@ public struct StreamSource: Codable, Equatable, Identifiable, Sendable {
         provider: StreamProvider,
         hlsURL: URL? = nil,
         standbyURL: URL? = nil,
-        badge: StreamBadge
+        badge: StreamBadge,
+        description: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -36,6 +39,7 @@ public struct StreamSource: Codable, Equatable, Identifiable, Sendable {
         self.hlsURL = hlsURL
         self.standbyURL = standbyURL
         self.badge = badge
+        self.description = description
     }
 }
 
@@ -217,7 +221,8 @@ public enum StreamCatalog {
             provider: entry.provider,
             hlsURL: live,
             standbyURL: standby,
-            badge: badge
+            badge: badge,
+            description: entry.description
         )
     }
 
