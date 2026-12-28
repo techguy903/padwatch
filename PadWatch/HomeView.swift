@@ -1,5 +1,7 @@
+import AVFoundation
 import PadWatchCore
 import SwiftUI
+import UIKit
 
 enum HomeFocus: Hashable {
     case watchLive
@@ -23,6 +25,7 @@ struct HomeView: View {
     @State private var showStandbyModal = false
     /// The Home control that opened the player. Dismissal returns focus here.
     @State private var playerOrigin: HomeFocus = .watchLive
+    @StateObject private var homeLivePlayback = HomeLiveBackdropPlayback()
 
     @ScaledMetric(relativeTo: .largeTitle) private var countdownMetric: CGFloat = 72
     @ScaledMetric(relativeTo: .title2) private var launchNameMetric: CGFloat = 28
@@ -40,6 +43,10 @@ struct HomeView: View {
         NavigationStack {
             ZStack(alignment: .topLeading) {
                 Theme.background.ignoresSafeArea()
+                HomeHeroBackdrop(
+                    livePlayer: homeLivePlayback.player,
+                    showsLiveVideo: showsHomeLiveVideo
+                )
                 GeometryReader { geo in
                     let upcoming = upcomingItems
                     let metrics = HomeLayoutMetrics.make(
@@ -48,7 +55,7 @@ struct HomeView: View {
                         verticalSizeClass: verticalSizeClass,
                         upcomingLaunchCount: upcoming.count
                     )
-                    homeCanvas(metrics, upcoming: upcoming)
+                    homeCanvas(metrics, upcoming: upcoming, viewportHeight: geo.size.height)
                 }
                 if showStandbyModal {
                     SpaceXStandbyModal(
@@ -68,11 +75,21 @@ struct HomeView: View {
             PlayerView()
                 .environmentObject(model)
         }
-        .onAppear { focus = playerOrigin }
+        .onAppear {
+            focus = playerOrigin
+            syncHomeLiveBackdrop()
+        }
         .onChange(of: showPlayer) { _, isPresented in
             if !isPresented {
                 restorePlayerOrigin()
             }
+            syncHomeLiveBackdrop()
+        }
+        .onChange(of: spaceXLive) { _, _ in
+            syncHomeLiveBackdrop()
+        }
+        .onChange(of: spaceXStream?.hlsURL) { _, _ in
+            syncHomeLiveBackdrop()
         }
         .onChange(of: showStandbyModal) { _, presented in
             if presented {
@@ -109,6 +126,25 @@ struct HomeView: View {
         spaceXStream?.badge == .live
     }
 
+    /// Home plays the SpaceX HLS feed only while that stream is live and the
+    /// full-screen player is closed. NASA+ staying live does not replace Pad 2.
+    private var homeLiveVideoURL: URL? {
+        guard spaceXLive, !showPlayer else { return nil }
+        return StreamURLPolicy.directHLS(spaceXStream?.hlsURL)
+    }
+
+    private var showsHomeLiveVideo: Bool {
+        homeLiveVideoURL != nil
+    }
+
+    private func syncHomeLiveBackdrop() {
+        if let url = homeLiveVideoURL {
+            homeLivePlayback.play(url)
+        } else {
+            homeLivePlayback.stop()
+        }
+    }
+
     private var standbyCopy: SpaceXStandbyCopy {
         SpaceXStandbyCopy.make(
             launch: model.hero,
@@ -119,8 +155,12 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private func homeCanvas(_ metrics: HomeLayoutMetrics, upcoming: [HomeUpcomingItem]) -> some View {
-        let padded = homeStack(metrics, upcoming: upcoming)
+    private func homeCanvas(
+        _ metrics: HomeLayoutMetrics,
+        upcoming: [HomeUpcomingItem],
+        viewportHeight: CGFloat
+    ) -> some View {
+        let padded = homeStack(metrics, upcoming: upcoming, viewportHeight: viewportHeight)
             .padding(.leading, metrics.contentLeadingInset)
             .padding(.trailing, metrics.contentTrailingInset)
             .padding(.top, metrics.contentTopInset)
@@ -137,8 +177,20 @@ struct HomeView: View {
         .disabled(showStandbyModal)
     }
 
-    private func homeStack(_ metrics: HomeLayoutMetrics, upcoming: [HomeUpcomingItem]) -> some View {
-        VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
+    private func homeStack(
+        _ metrics: HomeLayoutMetrics,
+        upcoming: [HomeUpcomingItem],
+        viewportHeight: CGFloat
+    ) -> some View {
+        // Fill the visible canvas so Starbase Conditions starts fully below the
+        // 1080p fold. `contentHeight` alone can leave the heading half-clipped
+        // when the GeometryReader reports the full screen and overscan padding
+        // is applied inside it.
+        let aboveFoldMinHeight = max(
+            CGFloat(metrics.contentHeight),
+            viewportHeight - CGFloat(metrics.contentTopInset)
+        )
+        return VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
             VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
                 topBar(metrics)
                     .focusSection()
@@ -149,12 +201,12 @@ struct HomeView: View {
                         .focusSection()
                         .padding(.top, metrics.sectionSpacing * 1.2)
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: CGFloat(metrics.sectionSpacing) * 2.2)
             }
-            .frame(minHeight: CGFloat(metrics.contentHeight), alignment: .topLeading)
+            .frame(minHeight: aboveFoldMinHeight, alignment: .topLeading)
             conditionsStrip(metrics)
                 .focusSection()
-                .padding(.top, metrics.sectionSpacing * 1.4)
+                .padding(.top, metrics.sectionSpacing * 1.8)
         }
     }
 
@@ -337,13 +389,13 @@ private struct HomeTopBar: View {
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
-                .frame(width: 35, height: 35)
+                .frame(width: 54, height: 54)
                 .accessibilityLabel("Liftoff TV")
                 .accessibilityIdentifier("home.brandMark")
 
             Rectangle()
                 .fill(Theme.hairline)
-                .frame(width: 1, height: 22)
+                .frame(width: 1, height: 34)
 
             HStack(spacing: 10) {
                 ForEach(streams) { stream in
@@ -370,7 +422,7 @@ private struct HomeTopBar: View {
 
             Rectangle()
                 .fill(Theme.hairline)
-                .frame(width: 1, height: 22)
+                .frame(width: 1, height: 34)
 
             utilityButton(
                 systemName: "arrow.clockwise",
@@ -378,6 +430,7 @@ private struct HomeTopBar: View {
                 identifier: "home.refresh",
                 accessibility: refreshAccessibilityLabel,
                 label: refreshVisibleLabel,
+                captionAlignment: .bottom,
                 action: {
                     guard refreshFeedback != .refreshing else { return }
                     onRefresh()
@@ -390,14 +443,15 @@ private struct HomeTopBar: View {
                 identifier: "home.settings",
                 accessibility: "About",
                 label: "About",
+                captionAlignment: .bottomTrailing,
                 action: onAbout
             )
         }
         .overlay(alignment: .topLeading) {
             if nasaFocused {
                 NASAPlusPreviewCard(preview: nasaPreview)
-                    .padding(.top, 52)
-                    .padding(.leading, 168)
+                    .padding(.top, 66)
+                    .padding(.leading, 196)
                     .allowsHitTesting(false)
             }
         }
@@ -409,26 +463,39 @@ private struct HomeTopBar: View {
         identifier: String,
         accessibility: String,
         label: String,
+        captionAlignment: Alignment,
         action: @escaping () -> Void
     ) -> some View {
         let isFocused = focus.wrappedValue == focusValue
+        let showCaption = isFocused || (focusValue == .refresh && refreshFeedback != .idle)
         return Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: systemName)
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 32, height: 32)
-                if isFocused || (focusValue == .refresh && refreshFeedback != .idle) {
-                    Text(label)
-                        .font(.system(size: 16, weight: .semibold))
-                        .lineLimit(1)
-                }
-            }
-            .padding(.trailing, isFocused || (focusValue == .refresh && refreshFeedback != .idle) ? 10 : 0)
+            Image(systemName: systemName)
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 32, height: 32)
         }
         .liquidGlassUtilityButton()
         .focused(focus, equals: focusValue)
         .accessibilityIdentifier(identifier)
         .accessibilityLabel(accessibility)
+        .frame(width: 32, height: 32)
+        .overlay(alignment: captionAlignment) {
+            Text(label)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.85))
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.black.opacity(0.58), in: Capsule())
+                .fixedSize()
+                .opacity(showCaption ? 1 : 0)
+                .alignmentGuide(.bottom) { dimensions in
+                    dimensions[.top] - 9
+                }
+                .accessibilityIdentifier("\(identifier).caption")
+                .accessibilityHidden(!showCaption)
+        }
+        .animation(.easeOut(duration: 0.16), value: showCaption)
+        .animation(.easeOut(duration: 0.16), value: label)
     }
 
     private var refreshVisibleLabel: String {
@@ -484,14 +551,14 @@ private struct NASAPlusPreviewCard: View {
             Text(preview.detail)
                 .font(.system(size: 16))
                 .foregroundStyle(Theme.muted)
-                .lineLimit(3)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(preview.hint)
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Theme.quiet)
         }
         .padding(18)
-        .frame(width: 420, alignment: .leading)
+        .frame(width: 476, alignment: .leading)
         .liquidGlassCard(cornerRadius: 18)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home.nasaPreview")
@@ -875,4 +942,104 @@ private struct UpcomingLaunchCard: View {
         .frame(maxWidth: .infinity, minHeight: layout.upcomingCardMinHeight, alignment: .topLeading)
         .solidHomeCard(cornerRadius: layout.conditionCardCornerRadius)
     }
+}
+
+/// Full-bleed Home hero: Pad 2 at Midnight while idle, live SpaceX HLS while that
+/// stream is actively playing. Readability scrims sit above either layer.
+private struct HomeHeroBackdrop: View {
+    var livePlayer: AVPlayer
+    var showsLiveVideo: Bool
+
+    var body: some View {
+        ZStack {
+            if showsLiveVideo {
+                HomeMutedVideoView(player: livePlayer)
+                    .accessibilityIdentifier("home.liveBackdrop")
+            } else {
+                Image("StandbyBackground")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .clipped()
+                    .accessibilityIdentifier("home.standbyBackground")
+            }
+
+            LinearGradient(
+                stops: [
+                    .init(color: Color.black.opacity(0.45), location: 0),
+                    .init(color: Color.clear, location: 0.45)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+
+            LinearGradient(
+                stops: [
+                    .init(color: Color.clear, location: 0),
+                    .init(color: Color.clear, location: 0.52),
+                    .init(color: Color.black.opacity(0.55), location: 0.78),
+                    .init(color: Color.black, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+@MainActor
+private final class HomeLiveBackdropPlayback: ObservableObject {
+    let player = AVPlayer()
+    private var currentURL: URL?
+
+    init() {
+        player.isMuted = true
+        player.automaticallyWaitsToMinimizeStalling = true
+    }
+
+    func play(_ url: URL) {
+        player.isMuted = true
+        guard currentURL != url else {
+            if player.timeControlStatus != .playing {
+                player.play()
+            }
+            return
+        }
+        currentURL = url
+        player.replaceCurrentItem(with: AVPlayerItem(url: url))
+        player.play()
+    }
+
+    func stop() {
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        currentURL = nil
+    }
+}
+
+private struct HomeMutedVideoView: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> HomePlayerLayerView {
+        let view = HomePlayerLayerView()
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = .resizeAspectFill
+        view.backgroundColor = .black
+        return view
+    }
+
+    func updateUIView(_ view: HomePlayerLayerView, context: Context) {
+        if view.playerLayer.player !== player {
+            view.playerLayer.player = player
+        }
+        view.playerLayer.videoGravity = .resizeAspectFill
+    }
+}
+
+private final class HomePlayerLayerView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
 }

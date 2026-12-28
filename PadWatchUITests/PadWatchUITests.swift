@@ -41,7 +41,9 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home.stream.launch-broadcast"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["home.stream.launch-broadcast"].label.contains("STANDBY"))
         XCTAssertTrue(app.descendants(matching: .any)["home.brandMark"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["home.standbyBackground"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.descendants(matching: .any)["home.conditionsReadout"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Starbase Conditions"].isHittable)
         XCTAssertTrue(
             app.staticTexts["home.conditionsReadout"].label.contains("mph")
                 || app.descendants(matching: .any)["home.conditionsReadout"].label.contains("mph")
@@ -127,5 +129,59 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertFalse(app.textFields["settings.catalogField"].exists)
         XCTAssertFalse(app.staticTexts["X API bearer token"].exists)
         XCTAssertFalse(app.staticTexts["Stream catalog URL"].exists)
+    }
+
+    func testNASAPlusFocusPreviewShowsUntruncatedProgramDetail() {
+        let app = launch()
+        let watchLive = app.buttons["home.watchLive"]
+        XCTAssertTrue(watchLive.waitForExistence(timeout: 10))
+        XCTAssertTrue(moveFocus(to: app.buttons["home.stream.nasa-plus"], pressing: .up)
+            || moveFocus(to: app.buttons["home.stream.nasa-plus"], pressing: .right))
+        let preview = app.descendants(matching: .any)["home.nasaPreview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertTrue(preview.label.contains("NOW PLAYING ON NASA+") || app.staticTexts["NOW PLAYING ON NASA+"].exists)
+        XCTAssertTrue(
+            preview.label.contains("ISS Exterior Maintenance")
+                || app.staticTexts["ISS Exterior Maintenance · Started 42 min ago"].waitForExistence(timeout: 3)
+        )
+        XCTAssertFalse(app.staticTexts["1080p HLS"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["home.standbyBackground"].exists)
+    }
+
+    func testUtilityFocusShowsCaptionBelowFixedCircularButtons() {
+        let app = launch()
+        let watchLive = app.buttons["home.watchLive"]
+        XCTAssertTrue(watchLive.waitForExistence(timeout: 10))
+
+        let brand = app.descendants(matching: .any)["home.brandMark"]
+        XCTAssertTrue(brand.waitForExistence(timeout: 3))
+        let brandFrame = brand.frame
+        let refresh = app.buttons["home.refresh"]
+        let about = app.buttons["home.settings"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 3))
+        XCTAssertTrue(about.waitForExistence(timeout: 3))
+        let refreshFrame = refresh.frame
+        let aboutFrame = about.frame
+
+        XCTAssertTrue(
+            moveFocus(to: refresh, pressing: .up)
+                || moveFocus(to: refresh, pressing: .right)
+        )
+        let refreshCaption = app.descendants(matching: .any)["home.refresh.caption"]
+        XCTAssertTrue(refreshCaption.waitForExistence(timeout: 3))
+        XCTAssertEqual(refreshCaption.label, "Refresh")
+        XCTAssertEqual(refresh.frame.width, refreshFrame.width, accuracy: 1.5)
+        XCTAssertEqual(refresh.frame.height, refreshFrame.height, accuracy: 1.5)
+        XCTAssertEqual(brand.frame.origin.x, brandFrame.origin.x, accuracy: 1.5)
+        XCTAssertGreaterThan(refreshCaption.frame.minY, refresh.frame.maxY - 1)
+
+        XCTAssertTrue(moveFocus(to: about, pressing: .right))
+        let aboutCaption = app.descendants(matching: .any)["home.settings.caption"]
+        XCTAssertTrue(aboutCaption.waitForExistence(timeout: 3))
+        XCTAssertEqual(aboutCaption.label, "About")
+        XCTAssertEqual(about.frame.width, aboutFrame.width, accuracy: 1.5)
+        XCTAssertEqual(about.frame.height, aboutFrame.height, accuracy: 1.5)
+        XCTAssertEqual(refresh.frame.origin.x, refreshFrame.origin.x, accuracy: 1.5)
+        XCTAssertGreaterThan(aboutCaption.frame.minY, about.frame.maxY - 1)
     }
 }

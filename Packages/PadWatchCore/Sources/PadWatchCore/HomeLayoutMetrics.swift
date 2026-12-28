@@ -180,7 +180,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
         // Starbase Conditions stay fully available below the fold.
         let estimatedCurrentHomeHeight =
             verticalMargin * 2
-            + size(35)
+            + size(54)
             + sectionSpacing
             + space(48)
             + type(18) + space(12) + type(72) + space(12) + type(28) + space(8) + type(22)
@@ -260,7 +260,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     private static func uncompressedEstimate(scale: Double) -> Double {
         // Height of the live Home dashboard at this type scale, excluding margins
         // and the below-the-fold Upcoming row.
-        (35 + 48 + 18 + 12 + 72 + 12 + 28 + 8 + 22 + 18 + 56 + 22 + 8 + 148) * scale
+        (54 + 48 + 18 + 12 + 72 + 12 + 28 + 8 + 22 + 18 + 56 + 22 + 8 + 148) * scale
             + 18 * 4 * scale
     }
 }
