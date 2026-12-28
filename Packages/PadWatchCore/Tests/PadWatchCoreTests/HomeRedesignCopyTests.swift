@@ -1,0 +1,159 @@
+import XCTest
+@testable import PadWatchCore
+
+final class HomeRedesignCopyTests: XCTestCase {
+    func testTopBarReadoutUsesMilesPerHourAndJoinsStarbaseFacts() {
+        let conditions = StarbaseConditions(
+            surface: FeedSnapshot(
+                value: SurfaceWeather(
+                    stationID: "KBRO",
+                    summary: "Clear",
+                    temperatureFahrenheit: 74,
+                    windSpeedMPH: 14,
+                    windDirectionDegrees: 135,
+                    visibilityMiles: 10
+                ),
+                lastUpdated: Date(),
+                state: .fresh,
+                message: nil
+            ),
+            upperWinds: FeedSnapshot(
+                value: WindProfile(surfaceSpeedKnots: 12, surfaceDirectionDegrees: 135),
+                lastUpdated: Date(),
+                state: .fresh,
+                message: nil
+            ),
+            beachAccess: FeedSnapshot(
+                value: BeachAccess(beach: .closed, road: .open, headline: "Beach Closed"),
+                lastUpdated: Date(),
+                state: .fresh,
+                message: nil
+            ),
+            airspace: .loading
+        )
+
+        XCTAssertEqual(
+            StarbaseReadout.topBarLine(conditions: conditions),
+            "74°F · SE 14 mph · Hwy 4 Open · 10 mi Vis"
+        )
+        XCTAssertFalse(StarbaseReadout.topBarLine(conditions: conditions).contains("kt"))
+        XCTAssertFalse(StarbaseReadout.topBarLine(conditions: conditions).localizedCaseInsensitiveContains("knot"))
+    }
+
+    func testTopBarReadoutConvertsUpperWindKnotsWhenSurfaceWindIsMissing() {
+        let conditions = StarbaseConditions(
+            surface: FeedSnapshot(
+                value: SurfaceWeather(stationID: "KBRO", summary: "Clear", temperatureFahrenheit: 74),
+                lastUpdated: Date(),
+                state: .fresh,
+                message: nil
+            ),
+            upperWinds: FeedSnapshot(
+                value: WindProfile(surfaceSpeedKnots: 12, surfaceDirectionDegrees: 135),
+                lastUpdated: Date(),
+                state: .fresh,
+                message: nil
+            ),
+            beachAccess: .loading,
+            airspace: .loading
+        )
+
+        XCTAssertEqual(StarbaseReadout.windReadout(surface: conditions.surface.value, upper: conditions.upperWinds.value), "SE 14 mph")
+        XCTAssertEqual(Units.wholeMilesPerHour(fromKnots: 12), 14)
+    }
+
+    func testInlineCountdownUsesCompactMonospacedClock() {
+        let snapshot = CountdownSnapshot(
+            mode: .tMinus,
+            days: 0,
+            hours: 0,
+            minutes: 14,
+            seconds: 22,
+            signText: "T-",
+            digitsText: "00:14:22",
+            heroText: "T- 00:14:22",
+            netLocalText: "Dec 27, 2026  4:30:00 PM CST",
+            netUTCText: "Dec 27, 2026  10:30:00 PM GMT"
+        )
+        XCTAssertEqual(HomeHeroCopy.inlineCountdown(snapshot), "T-00:14:22")
+        XCTAssertEqual(HomeHeroCopy.statusLabel(spaceXLive: true), "LIVE")
+        XCTAssertEqual(HomeHeroCopy.statusLabel(spaceXLive: false), "NEXT LAUNCH")
+    }
+
+    func testStandbyModalCopyNamesTheLiveNASAProgramAndFallbackAction() {
+        let launch = Launch(
+            id: "hero",
+            name: "Starship Flight Test",
+            provider: "SpaceX",
+            pad: "Starbase",
+            location: "TX",
+            status: .go,
+            webcastExpected: true
+        )
+        let countdown = CountdownSnapshot(
+            mode: .tMinus,
+            days: 0,
+            hours: 0,
+            minutes: 14,
+            seconds: 22,
+            signText: "T-",
+            digitsText: "00:14:22",
+            heroText: "T- 00:14:22",
+            netLocalText: "Dec 27, 2026  4:30:00 PM CST",
+            netUTCText: "Dec 27, 2026  10:30:00 PM GMT"
+        )
+        let nasa = StreamSource(
+            id: "nasa-plus",
+            title: "NASA+",
+            subtitle: "U.S. Spacewalk 102",
+            provider: .nasaPlus,
+            badge: .live,
+            description: "ISS Exterior Maintenance · Started 42 min ago"
+        )
+
+        let copy = SpaceXStandbyCopy.make(launch: launch, countdown: countdown, nasaPlus: nasa)
+        XCTAssertEqual(copy.pill, "SPACEX · STANDING BY")
+        XCTAssertEqual(copy.title, "Broadcast hasn't started yet")
+        XCTAssertEqual(copy.subtitle, "Starship Flight Test · Webcast typically begins ~30 min before liftoff")
+        XCTAssertEqual(copy.countdown, "T-00:14:22")
+        XCTAssertEqual(copy.nasaLiveLine, "NASA+ is live: U.S. Spacewalk 102")
+        XCTAssertEqual(copy.watchFallbackTitle, "Watch U.S. Spacewalk 102 Live")
+        XCTAssertTrue(copy.fallbackIsLive)
+        XCTAssertEqual(copy.backTitle, "Back to Home")
+        XCTAssertEqual(copy.menuHint, "Press MENU on Siri Remote anytime to return home")
+        XCTAssertFalse(copy.watchFallbackTitle.contains("1080p"))
+        XCTAssertFalse(copy.subtitle.contains("HLS"))
+    }
+
+    func testNASAPlusPreviewUsesProgramTitleWithoutTechnicalBadges() {
+        let stream = StreamSource(
+            id: "nasa-plus",
+            title: "NASA+",
+            subtitle: "U.S. Spacewalk 102",
+            provider: .nasaPlus,
+            badge: .live,
+            description: "ISS Exterior Maintenance · Started 42 min ago"
+        )
+        let preview = NASAPlusPreviewCopy.make(stream: stream)
+        XCTAssertTrue(preview.isLive)
+        XCTAssertEqual(preview.programTitle, "U.S. Spacewalk 102")
+        XCTAssertEqual(preview.detail, "ISS Exterior Maintenance · Started 42 min ago")
+        XCTAssertEqual(preview.hint, "Press Select to switch stream")
+        XCTAssertEqual(NASAPlusPreviewCopy.eyebrow, "NOW PLAYING ON NASA+")
+        XCTAssertFalse(preview.detail.contains("1080p"))
+        XCTAssertFalse(preview.detail.contains("HLS"))
+        XCTAssertFalse(preview.programTitle.contains("1080p"))
+    }
+
+    func testUpcomingEyebrowsUseProviderAndDayCount() {
+        let now = Fixture.date("2026-12-23T18:00:00Z")
+        XCTAssertEqual(
+            HomeUpcomingCopy.eyebrow(provider: "SpaceX", net: Fixture.date("2026-12-26T18:00:00Z"), now: now),
+            "SPACEX · IN 3 DAYS"
+        )
+        XCTAssertEqual(
+            HomeUpcomingCopy.eyebrow(provider: "NASA+", net: Fixture.date("2026-12-24T18:00:00Z"), now: now),
+            "NASA+ · IN 1 DAY"
+        )
+    }
+}

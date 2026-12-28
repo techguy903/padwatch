@@ -18,14 +18,14 @@ final class HomeLayoutMetricsTests: XCTestCase {
         XCTAssertEqual(metrics.contentLeadingInset, 0, accuracy: 0.001)
         XCTAssertEqual(metrics.contentTopInset, 0, accuracy: 0.001)
         XCTAssertEqual(metrics.contentWidth, 1740, accuracy: 0.001)
-        XCTAssertEqual(metrics.countdownFontSize, 50, accuracy: 0.05)
+        XCTAssertEqual(metrics.countdownFontSize, 72, accuracy: 0.05)
         XCTAssertEqual(metrics.brandFontSize, 36, accuracy: 0.05)
-        XCTAssertEqual(metrics.launchNameFontSize, 32, accuracy: 0.05)
-        XCTAssertEqual(metrics.watchLiveMinWidth, 420, accuracy: 0.05)
-        XCTAssertEqual(metrics.watchLiveMinHeight, 64, accuracy: 0.05)
-        XCTAssertEqual(metrics.refreshMinWidth, 280, accuracy: 0.05)
-        XCTAssertEqual(metrics.streamMinWidth, 320, accuracy: 0.05)
-        XCTAssertEqual(metrics.streamMinHeight, 72, accuracy: 0.05)
+        XCTAssertEqual(metrics.launchNameFontSize, 28, accuracy: 0.05)
+        XCTAssertEqual(metrics.watchLiveMinWidth, 220, accuracy: 0.05)
+        XCTAssertEqual(metrics.watchLiveMinHeight, 56, accuracy: 0.05)
+        XCTAssertEqual(metrics.refreshMinWidth, 32, accuracy: 0.05)
+        XCTAssertEqual(metrics.streamMinWidth, 148, accuracy: 0.05)
+        XCTAssertEqual(metrics.streamMinHeight, 44, accuracy: 0.05)
         XCTAssertEqual(metrics.conditionCardMinHeight, 230, accuracy: 0.05)
         XCTAssertEqual(metrics.conditionCardPadding, 20, accuracy: 0.05)
         XCTAssertEqual(metrics.tileTitleFontSize, 22, accuracy: 0.05)
@@ -34,9 +34,9 @@ final class HomeLayoutMetricsTests: XCTestCase {
         XCTAssertEqual(metrics.tileFreshnessFontSize, 19, accuracy: 0.05)
         XCTAssertEqual(metrics.conditionColumnCount, 4)
         XCTAssertEqual(metrics.upcomingColumnCount, 2)
-        XCTAssertEqual(metrics.upcomingCardMinHeight, 172, accuracy: 0.05)
+        XCTAssertEqual(metrics.upcomingCardMinHeight, 148, accuracy: 0.05)
         XCTAssertTrue(metrics.fitsCurrentHomeWithoutScrolling)
-        XCTAssertFalse(metrics.prefersVerticalScrolling)
+        XCTAssertTrue(metrics.prefersVerticalScrolling)
         XCTAssertLessThanOrEqual(metrics.estimatedCurrentHomeHeight, 1080)
     }
 
@@ -67,9 +67,9 @@ final class HomeLayoutMetricsTests: XCTestCase {
         XCTAssertEqual(metrics.scale, 2.0, accuracy: 0.001)
         XCTAssertEqual(metrics.horizontalMargin, 180, accuracy: 0.001)
         XCTAssertEqual(metrics.verticalMargin, 120, accuracy: 0.001)
-        XCTAssertEqual(metrics.countdownFontSize, 100, accuracy: 0.05)
-        XCTAssertEqual(metrics.watchLiveMinWidth, 840, accuracy: 0.05)
-        XCTAssertEqual(metrics.streamMinHeight, 144, accuracy: 0.05)
+        XCTAssertEqual(metrics.countdownFontSize, 144, accuracy: 0.05)
+        XCTAssertEqual(metrics.watchLiveMinWidth, 440, accuracy: 0.05)
+        XCTAssertEqual(metrics.streamMinHeight, 88, accuracy: 0.05)
         XCTAssertEqual(metrics.conditionCardMinHeight, 460, accuracy: 0.05)
         XCTAssertEqual(metrics.tileValueFontSize, 64, accuracy: 0.05)
         XCTAssertEqual(metrics.conditionColumnCount, 4)
@@ -89,9 +89,9 @@ final class HomeLayoutMetricsTests: XCTestCase {
         )
 
         XCTAssertEqual(metrics.scale, 1280.0 / 1920.0, accuracy: 0.001)
-        XCTAssertLessThan(metrics.countdownFontSize, 50)
-        XCTAssertGreaterThan(metrics.countdownFontSize, 30)
-        XCTAssertLessThan(metrics.watchLiveMinWidth, 420)
+        XCTAssertLessThan(metrics.countdownFontSize, 72)
+        XCTAssertGreaterThan(metrics.countdownFontSize, 40)
+        XCTAssertLessThan(metrics.watchLiveMinWidth, 220)
         XCTAssertLessThan(metrics.conditionCardMinHeight, 230)
         XCTAssertGreaterThanOrEqual(metrics.horizontalMargin, 60)
         XCTAssertGreaterThanOrEqual(metrics.verticalMargin, 40)
@@ -173,15 +173,15 @@ final class HomeLayoutMetricsTests: XCTestCase {
 
         XCTAssertLessThan(metrics.verticalCompression, 1.0)
         XCTAssertLessThan(metrics.sectionSpacing, 18)
-        XCTAssertEqual(metrics.countdownFontSize, 50 * metrics.scale, accuracy: 0.15)
+        XCTAssertEqual(metrics.countdownFontSize, 72 * metrics.scale, accuracy: 0.15)
         XCTAssertGreaterThan(metrics.conditionCardMinHeight, 100)
     }
 
     func testUpcomingScheduleSlotReservesTwoCardsOnWideCanvases() {
         let hd = HomeLayoutMetrics.reference1080p
         XCTAssertEqual(hd.upcomingColumnCount, 2)
-        XCTAssertGreaterThanOrEqual(hd.upcomingCardMinHeight, 165)
-        XCTAssertLessThanOrEqual(hd.upcomingCardMinHeight, 180)
+        XCTAssertGreaterThanOrEqual(hd.upcomingCardMinHeight, 140)
+        XCTAssertLessThanOrEqual(hd.upcomingCardMinHeight, 156)
         XCTAssertGreaterThan(hd.upcomingSectionReservedHeight, hd.upcomingCardMinHeight)
         XCTAssertGreaterThan(hd.upcomingAdaptiveMinimum, hd.conditionAdaptiveMinimum)
 
@@ -194,7 +194,7 @@ final class HomeLayoutMetricsTests: XCTestCase {
         XCTAssertGreaterThan(stacked.upcomingSectionReservedHeight, stacked.upcomingCardMinHeight * 1.8)
     }
 
-    func testUpcomingLaunchesEnableVerticalScrollingWithoutPushingTheDashboardBelowTheFold() {
+    func testHomeAlwaysScrollsSoStarbaseConditionsStayReachableBelowTheFold() {
         let metrics = HomeLayoutMetrics.make(
             screenWidth: 1920,
             screenHeight: 1080,

@@ -7,6 +7,9 @@ enum HomeFocus: Hashable {
     case refresh
     case stream(String)
     case upcoming(String)
+    case condition(String)
+    case standbyWatchNASA
+    case standbyBack
 }
 
 struct HomeView: View {
@@ -17,20 +20,16 @@ struct HomeView: View {
     @Namespace private var homeFocusNamespace
     @State private var showPlayer = false
     @State private var showSettings = false
+    @State private var showStandbyModal = false
     /// The Home control that opened the player. Dismissal returns focus here.
     @State private var playerOrigin: HomeFocus = .watchLive
 
-    @ScaledMetric(relativeTo: .title) private var brandMetric: CGFloat = 36
-    @ScaledMetric(relativeTo: .title3) private var locationMetric: CGFloat = 23
-    @ScaledMetric(relativeTo: .largeTitle) private var countdownMetric: CGFloat = 50
-    @ScaledMetric(relativeTo: .title2) private var launchNameMetric: CGFloat = 32
-    @ScaledMetric(relativeTo: .title3) private var netMetric: CGFloat = 23
-    @ScaledMetric(relativeTo: .title3) private var statusMetric: CGFloat = 26
-    @ScaledMetric(relativeTo: .title2) private var watchLiveMetric: CGFloat = 32
-    @ScaledMetric(relativeTo: .title3) private var aboutMetric: CGFloat = 23
-    @ScaledMetric(relativeTo: .title2) private var sectionMetric: CGFloat = 29
-    @ScaledMetric(relativeTo: .title3) private var streamTitleMetric: CGFloat = 28
-    @ScaledMetric(relativeTo: .caption2) private var streamBadgeMetric: CGFloat = 12
+    @ScaledMetric(relativeTo: .largeTitle) private var countdownMetric: CGFloat = 72
+    @ScaledMetric(relativeTo: .title2) private var launchNameMetric: CGFloat = 28
+    @ScaledMetric(relativeTo: .title3) private var netMetric: CGFloat = 22
+    @ScaledMetric(relativeTo: .caption) private var statusMetric: CGFloat = 18
+    @ScaledMetric(relativeTo: .title3) private var watchLiveMetric: CGFloat = 26
+    @ScaledMetric(relativeTo: .title2) private var sectionMetric: CGFloat = 22
     @ScaledMetric(relativeTo: .caption) private var tileTitleMetric: CGFloat = 22
     @ScaledMetric(relativeTo: .title3) private var tileValueMetric: CGFloat = 32
     @ScaledMetric(relativeTo: .footnote) private var tileLineMetric: CGFloat = 24
@@ -41,10 +40,8 @@ struct HomeView: View {
         NavigationStack {
             ZStack(alignment: .topLeading) {
                 Theme.background.ignoresSafeArea()
-                HorizonGlow()
-                    .ignoresSafeArea()
                 GeometryReader { geo in
-                    let upcoming = upcomingLaunches
+                    let upcoming = upcomingItems
                     let metrics = HomeLayoutMetrics.make(
                         geometry: geo,
                         horizontalSizeClass: horizontalSizeClass,
@@ -52,6 +49,15 @@ struct HomeView: View {
                         upcomingLaunchCount: upcoming.count
                     )
                     homeCanvas(metrics, upcoming: upcoming)
+                }
+                if showStandbyModal {
+                    SpaceXStandbyModal(
+                        copy: standbyCopy,
+                        countdownSize: 56,
+                        focus: $focus,
+                        onWatchNASA: watchNASAFromStandby,
+                        onBack: dismissStandbyModal
+                    )
                 }
             }
             .navigationDestination(isPresented: $showSettings) {
@@ -68,19 +74,52 @@ struct HomeView: View {
                 restorePlayerOrigin()
             }
         }
+        .onChange(of: showStandbyModal) { _, presented in
+            if presented {
+                focus = .standbyWatchNASA
+            } else if !showPlayer {
+                restorePlayerOrigin()
+            }
+        }
+        .modifier(StandbyMenuModifier(isPresented: showStandbyModal, onExit: dismissStandbyModal))
         .defaultFocus($focus, playerOrigin)
     }
 
-    private var upcomingLaunches: [Launch] {
-        UpcomingSelection.followOnLaunches(
-            in: model.launches,
-            excluding: model.hero,
+    private var upcomingItems: [HomeUpcomingItem] {
+        HomeUpcomingCopy.items(
+            launches: UpcomingSelection.followOnLaunches(
+                in: model.launches,
+                excluding: model.hero,
+                now: Date()
+            ),
+            nasaEvents: model.nasaPlusEvents,
             now: Date()
         )
     }
 
+    private var spaceXStream: StreamSource? {
+        model.streams.first { $0.id == HomeStreamID.spaceX }
+    }
+
+    private var nasaPlusStream: StreamSource? {
+        model.streams.first { $0.id == HomeStreamID.nasaPlus }
+    }
+
+    private var spaceXLive: Bool {
+        spaceXStream?.badge == .live
+    }
+
+    private var standbyCopy: SpaceXStandbyCopy {
+        SpaceXStandbyCopy.make(
+            launch: model.hero,
+            countdown: model.countdown,
+            nasaPlus: nasaPlusStream,
+            nasaEvents: model.nasaPlusEvents
+        )
+    }
+
     @ViewBuilder
-    private func homeCanvas(_ metrics: HomeLayoutMetrics, upcoming: [Launch]) -> some View {
+    private func homeCanvas(_ metrics: HomeLayoutMetrics, upcoming: [HomeUpcomingItem]) -> some View {
         let padded = homeStack(metrics, upcoming: upcoming)
             .padding(.leading, metrics.contentLeadingInset)
             .padding(.trailing, metrics.contentTrailingInset)
@@ -90,94 +129,84 @@ struct HomeView: View {
             .focusScope(homeFocusNamespace)
             .foregroundStyle(Theme.primaryText)
 
-        if metrics.prefersVerticalScrolling {
-            ScrollView(.vertical, showsIndicators: false) {
-                padded
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-            }
-            .scrollClipDisabled()
-        } else {
+        ScrollView(.vertical, showsIndicators: false) {
             padded
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
         }
+        .scrollClipDisabled()
+        .disabled(showStandbyModal)
     }
 
-    private func homeStack(_ metrics: HomeLayoutMetrics, upcoming: [Launch]) -> some View {
+    private func homeStack(_ metrics: HomeLayoutMetrics, upcoming: [HomeUpcomingItem]) -> some View {
         VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
-            header(metrics)
-            heroBlock(metrics)
-            watchButton(metrics)
-                .focusSection()
-            streamsShelf(metrics)
-                .focusSection()
-            conditionsStrip(metrics)
-                .focusSection()
-            if !upcoming.isEmpty {
-                upcomingGrid(metrics, launches: upcoming)
+            VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
+                topBar(metrics)
                     .focusSection()
-            }
-            if !metrics.prefersVerticalScrolling {
+                Spacer(minLength: CGFloat(metrics.sectionSpacing) * 2.4)
+                heroBlock(metrics)
+                if !upcoming.isEmpty {
+                    upcomingGrid(metrics, items: upcoming)
+                        .focusSection()
+                        .padding(.top, metrics.sectionSpacing * 1.2)
+                }
                 Spacer(minLength: 0)
             }
+            .frame(minHeight: CGFloat(metrics.contentHeight), alignment: .topLeading)
+            conditionsStrip(metrics)
+                .focusSection()
+                .padding(.top, metrics.sectionSpacing * 1.4)
         }
     }
 
-    private func header(_ metrics: HomeLayoutMetrics) -> some View {
-        HomeHeader(
-            location: model.hero?.location ?? "Starbase conditions and direct HLS",
-            brandSize: homeFontSize(brandMetric, layout: metrics),
-            locationSize: homeFontSize(locationMetric, layout: metrics)
+    private func topBar(_ metrics: HomeLayoutMetrics) -> some View {
+        HomeTopBar(
+            streams: model.streams,
+            conditionsLine: StarbaseReadout.topBarLine(conditions: model.conditions),
+            nasaPreview: NASAPlusPreviewCopy.make(
+                stream: nasaPlusStream,
+                events: model.nasaPlusEvents
+            ),
+            nasaFocused: focus == .stream(HomeStreamID.nasaPlus),
+            refreshFeedback: model.refreshFeedback,
+            focus: $focus,
+            onSelectStream: selectStream,
+            onRefresh: { Task { await model.refresh() } },
+            onAbout: { showSettings = true }
         )
     }
 
     private func heroBlock(_ metrics: HomeLayoutMetrics) -> some View {
         HomeHeroBlock(
             countdown: model.countdown,
-            status: model.hero?.status ?? .unknown,
+            spaceXLive: spaceXLive,
             launchName: model.hero?.name ?? "No orbital launch in the schedule",
-            netLine: netLine,
+            padLine: padLine,
             countdownSize: homeFontSize(countdownMetric, layout: metrics),
             launchNameSize: homeFontSize(launchNameMetric, layout: metrics),
-            netSize: homeFontSize(netMetric, layout: metrics),
-            statusSize: homeFontSize(statusMetric, layout: metrics)
-        )
-    }
-
-    private var netLine: String {
-        guard let hero = model.hero else { return "The schedule has not loaded." }
-        let place = [hero.pad, hero.location].compactMap { $0 }.joined(separator: " · ")
-        if place.isEmpty { return model.countdown.netLocalText }
-        return "\(model.countdown.netLocalText)   ·   \(place)"
-    }
-
-    private func watchButton(_ metrics: HomeLayoutMetrics) -> some View {
-        HomeActionRow(
+            padSize: homeFontSize(netMetric, layout: metrics),
+            statusSize: homeFontSize(statusMetric, layout: metrics),
             watchLiveSize: homeFontSize(watchLiveMetric, layout: metrics),
-            aboutSize: homeFontSize(aboutMetric, layout: metrics),
             focus: $focus,
-            onWatchLive: {
-                openPlayer(from: .watchLive)
-                model.watchPreferred()
-            },
-            onAbout: { showSettings = true },
-            refreshFeedback: model.refreshFeedback,
-            onRefresh: {
-                Task { await model.refresh() }
-            }
+            onWatchLive: handleWatchLive
         )
     }
 
-    private func streamsShelf(_ metrics: HomeLayoutMetrics) -> some View {
-        HomeStreamsShelf(
-            streams: model.streams,
-            sectionSize: homeFontSize(sectionMetric, layout: metrics),
-            titleSize: homeFontSize(streamTitleMetric, layout: metrics),
-            badgeSize: homeFontSize(streamBadgeMetric, layout: metrics),
-            focus: $focus,
-            onSelect: { stream in
-                openPlayer(from: .stream(stream.id))
-                model.activateStream(stream.id)
-            }
+    private var padLine: String {
+        guard let hero = model.hero else { return "The schedule has not loaded." }
+        let place = [hero.pad, hero.location].compactMap { value -> String? in
+            guard let value else { return nil }
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        if place.isEmpty { return model.countdown.netLocalText }
+        return place.joined(separator: " · ")
+    }
+
+    private func upcomingGrid(_ metrics: HomeLayoutMetrics, items: [HomeUpcomingItem]) -> some View {
+        HomeUpcomingGrid(
+            items: items,
+            nameSize: homeFontSize(upcomingNameMetric, layout: metrics),
+            focus: $focus
         )
     }
 
@@ -193,18 +222,7 @@ struct HomeView: View {
             windsLines: windsLines,
             beachLines: beachLines,
             visibilityLines: visibilityLines,
-            tileFallback: tileFallback
-        )
-    }
-
-    private func upcomingGrid(_ metrics: HomeLayoutMetrics, launches: [Launch]) -> some View {
-        HomeUpcomingGrid(
-            launches: launches,
-            sectionSize: homeFontSize(sectionMetric, layout: metrics),
-            timingSize: homeFontSize(tileTitleMetric, layout: metrics),
-            nameSize: homeFontSize(upcomingNameMetric, layout: metrics),
-            lineSize: homeFontSize(tileLineMetric, layout: metrics),
-            statusSize: homeFontSize(tileTitleMetric, layout: metrics),
+            tileFallback: tileFallback,
             focus: $focus
         )
     }
@@ -238,6 +256,40 @@ struct HomeView: View {
         return [weather.visibilityStatusLine]
     }
 
+    private func handleWatchLive() {
+        if spaceXLive {
+            openPlayer(from: .watchLive)
+            model.activateStream(HomeStreamID.spaceX)
+        } else {
+            playerOrigin = .watchLive
+            showStandbyModal = true
+        }
+    }
+
+    private func selectStream(_ stream: StreamSource) {
+        if stream.id == HomeStreamID.spaceX, stream.badge != .live {
+            playerOrigin = .stream(stream.id)
+            showStandbyModal = true
+            return
+        }
+        openPlayer(from: .stream(stream.id))
+        model.activateStream(stream.id)
+    }
+
+    private func watchNASAFromStandby() {
+        showStandbyModal = false
+        openPlayer(from: .watchLive)
+        if let nasa = nasaPlusStream {
+            model.activateStream(nasa.id)
+        } else {
+            model.watchPreferred()
+        }
+    }
+
+    private func dismissStandbyModal() {
+        showStandbyModal = false
+    }
+
     private func openPlayer(from origin: HomeFocus) {
         playerOrigin = origin
         showPlayer = true
@@ -256,161 +308,134 @@ struct HomeView: View {
     }
 }
 
-private struct HomeHeader: View {
-    var location: String
-    var brandSize: CGFloat
-    var locationSize: CGFloat
-    @Environment(\.homeLayout) private var layout
+private struct StandbyMenuModifier: ViewModifier {
+    var isPresented: Bool
+    var onExit: () -> Void
 
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: layout.headerStackSpacing) {
-                Text("Liftoff TV")
-                    .font(.system(size: brandSize, weight: .bold))
-                    .foregroundStyle(Theme.primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .allowsTightening(true)
-                Text(location)
-                    .font(.system(size: locationSize))
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .allowsTightening(true)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
+    func body(content: Content) -> some View {
+        if isPresented {
+            content.onExitCommand(perform: onExit)
+        } else {
+            content
         }
     }
 }
 
-private struct HomeHeroBlock: View {
-    var countdown: CountdownSnapshot
-    var status: LaunchStatus
-    var launchName: String
-    var netLine: String
-    var countdownSize: CGFloat
-    var launchNameSize: CGFloat
-    var netSize: CGFloat
-    var statusSize: CGFloat
-    @Environment(\.homeLayout) private var layout
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: layout.heroStackSpacing) {
-            HStack(alignment: .firstTextBaseline, spacing: layout.actionRowSpacing) {
-                HStack(alignment: .firstTextBaseline, spacing: layout.streamFocusPadding) {
-                    Text(countdown.signText)
-                        .font(.system(size: countdownSize, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.accent)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    if !countdown.digitsText.isEmpty {
-                        Text(countdown.digitsText)
-                            .font(.system(size: countdownSize, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.primaryText)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("home.countdown")
-                .accessibilityLabel(countdown.heroText)
-
-                StatusPill(status: status, fontSize: statusSize)
-                Spacer()
-            }
-            VStack(alignment: .leading, spacing: layout.headerStackSpacing + 2) {
-                Text(launchName)
-                    .font(.system(size: launchNameSize, weight: .semibold))
-                    .foregroundStyle(Theme.primaryText)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.65)
-                    .allowsTightening(true)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(netLine)
-                    .font(.system(size: netSize))
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.65)
-                    .allowsTightening(true)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("home.net")
-            }
-        }
-        .padding(layout.conditionCardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .solidHomeCard(cornerRadius: layout.conditionCardCornerRadius)
-    }
-}
-
-private struct HomeActionRow: View {
-    var watchLiveSize: CGFloat
-    var aboutSize: CGFloat
-    var focus: FocusState<HomeFocus?>.Binding
-    var onWatchLive: () -> Void
-    var onAbout: () -> Void
+private struct HomeTopBar: View {
+    var streams: [StreamSource]
+    var conditionsLine: String
+    var nasaPreview: NASAPlusPreview
+    var nasaFocused: Bool
     var refreshFeedback: AppModel.RefreshFeedback
+    var focus: FocusState<HomeFocus?>.Binding
+    var onSelectStream: (StreamSource) -> Void
     var onRefresh: () -> Void
-    @Environment(\.homeLayout) private var layout
-
+    var onAbout: () -> Void
     var body: some View {
-        HStack(alignment: .center, spacing: layout.actionRowSpacing) {
-            Button(action: onWatchLive) {
-                Text("Watch Live")
-                    .font(.system(size: watchLiveSize, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(minWidth: layout.watchLiveMinWidth, minHeight: layout.watchLiveMinHeight)
-            }
-            .liquidGlassProminentButton()
-            .focused(focus, equals: .watchLive)
-            .accessibilityIdentifier("home.watchLive")
+        HStack(alignment: .center, spacing: 16) {
+            Image("BrandMark")
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: 35, height: 35)
+                .accessibilityLabel("Liftoff TV")
+                .accessibilityIdentifier("home.brandMark")
 
-            Button(action: onAbout) {
-                Text("About")
-                    .font(.system(size: aboutSize, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(minWidth: layout.aboutMinWidth, minHeight: layout.aboutMinHeight)
-            }
-            .liquidGlassSecondaryButton()
-            .focused(focus, equals: .settings)
-            .accessibilityIdentifier("home.settings")
+            Rectangle()
+                .fill(Theme.hairline)
+                .frame(width: 1, height: 22)
 
-            Button {
-                guard refreshFeedback != .refreshing else { return }
-                onRefresh()
-            } label: {
-                refreshLabel
-                    .font(.system(size: aboutSize, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(minWidth: layout.refreshMinWidth, minHeight: layout.aboutMinHeight)
+            HStack(spacing: 10) {
+                ForEach(streams) { stream in
+                    Button {
+                        onSelectStream(stream)
+                    } label: {
+                        StreamSwitcherPill(stream: stream)
+                    }
+                    .liquidGlassCapsuleButton()
+                    .focused(focus, equals: .stream(stream.id))
+                    .accessibilityIdentifier("home.stream.\(stream.id)")
+                    .accessibilityLabel("\(stream.title), \(stream.badge == .live ? "LIVE" : "STANDBY")")
+                }
             }
-            .liquidGlassSecondaryButton()
-            .focused(focus, equals: .refresh)
-            .accessibilityIdentifier("home.refresh")
-            .accessibilityLabel(refreshAccessibilityLabel)
-            Spacer(minLength: 0)
+
+            Spacer(minLength: 16)
+
+            Text(conditionsLine)
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityIdentifier("home.conditionsReadout")
+
+            Rectangle()
+                .fill(Theme.hairline)
+                .frame(width: 1, height: 22)
+
+            utilityButton(
+                systemName: "arrow.clockwise",
+                focusValue: .refresh,
+                identifier: "home.refresh",
+                accessibility: refreshAccessibilityLabel,
+                label: refreshVisibleLabel,
+                action: {
+                    guard refreshFeedback != .refreshing else { return }
+                    onRefresh()
+                }
+            )
+
+            utilityButton(
+                systemName: "info.circle",
+                focusValue: .settings,
+                identifier: "home.settings",
+                accessibility: "About",
+                label: "About",
+                action: onAbout
+            )
         }
-        .padding(.vertical, layout.headerStackSpacing * 2)
+        .overlay(alignment: .topLeading) {
+            if nasaFocused {
+                NASAPlusPreviewCard(preview: nasaPreview)
+                    .padding(.top, 52)
+                    .padding(.leading, 168)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
-    @ViewBuilder
-    private var refreshLabel: some View {
-        switch refreshFeedback {
-        case .idle:
-            Text("Refresh")
-        case .refreshing:
-            HStack(spacing: 10) {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(Theme.primaryText)
-                Text("Refreshing…")
+    private func utilityButton(
+        systemName: String,
+        focusValue: HomeFocus,
+        identifier: String,
+        accessibility: String,
+        label: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        let isFocused = focus.wrappedValue == focusValue
+        return Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: systemName)
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 32, height: 32)
+                if isFocused || (focusValue == .refresh && refreshFeedback != .idle) {
+                    Text(label)
+                        .font(.system(size: 16, weight: .semibold))
+                        .lineLimit(1)
+                }
             }
-        case .updatedJustNow:
-            Text("Updated just now")
+            .padding(.trailing, isFocused || (focusValue == .refresh && refreshFeedback != .idle) ? 10 : 0)
+        }
+        .liquidGlassUtilityButton()
+        .focused(focus, equals: focusValue)
+        .accessibilityIdentifier(identifier)
+        .accessibilityLabel(accessibility)
+    }
+
+    private var refreshVisibleLabel: String {
+        switch refreshFeedback {
+        case .idle: return "Refresh"
+        case .refreshing: return "Refreshing…"
+        case .updatedJustNow: return "Updated just now"
         }
     }
 
@@ -423,190 +448,218 @@ private struct HomeActionRow: View {
     }
 }
 
-private struct HomeStreamsShelf: View {
-    var streams: [StreamSource]
-    var sectionSize: CGFloat
-    var titleSize: CGFloat
-    var badgeSize: CGFloat
+private struct StreamSwitcherPill: View {
+    var stream: StreamSource
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(stream.badge == .live ? Theme.liveGreen : Theme.standbyRed)
+                .frame(width: 8, height: 8)
+            Text(stream.title)
+                .font(.system(size: 20, weight: .semibold))
+                .lineLimit(1)
+        }
+    }
+}
+
+private struct NASAPlusPreviewCard: View {
+    var preview: NASAPlusPreview
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(preview.isLive ? Theme.liveGreen : Theme.standbyRed)
+                    .frame(width: 8, height: 8)
+                Text(NASAPlusPreviewCopy.eyebrow)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.muted)
+                    .tracking(0.6)
+            }
+            Text(preview.programTitle)
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(Theme.primaryText)
+                .lineLimit(2)
+            Text(preview.detail)
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(preview.hint)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.quiet)
+        }
+        .padding(18)
+        .frame(width: 420, alignment: .leading)
+        .liquidGlassCard(cornerRadius: 18)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.nasaPreview")
+    }
+}
+
+private struct HomeHeroBlock: View {
+    var countdown: CountdownSnapshot
+    var spaceXLive: Bool
+    var launchName: String
+    var padLine: String
+    var countdownSize: CGFloat
+    var launchNameSize: CGFloat
+    var padSize: CGFloat
+    var statusSize: CGFloat
+    var watchLiveSize: CGFloat
     var focus: FocusState<HomeFocus?>.Binding
-    var onSelect: (StreamSource) -> Void
+    var onWatchLive: () -> Void
     @Environment(\.homeLayout) private var layout
 
     var body: some View {
-        VStack(alignment: .leading, spacing: layout.headerStackSpacing * 2) {
-            Text("Streams")
-                .font(.system(size: sectionSize, weight: .semibold))
+        VStack(alignment: .leading, spacing: layout.heroStackSpacing + 6) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(spaceXLive ? Theme.liveGreen : Theme.standbyRed)
+                    .frame(width: 9, height: 9)
+                Text(HomeHeroCopy.statusLabel(spaceXLive: spaceXLive))
+                    .font(.system(size: statusSize, weight: .bold))
+                    .foregroundStyle(Theme.muted)
+                    .tracking(1.1)
+                    .accessibilityIdentifier("home.statusPill")
+                    .accessibilityLabel(HomeHeroCopy.statusLabel(spaceXLive: spaceXLive))
+            }
+            Text(HomeHeroCopy.inlineCountdown(countdown))
+                .font(.system(size: countdownSize, weight: .medium, design: .monospaced))
                 .foregroundStyle(Theme.primaryText)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .accessibilityIdentifier("home.streams")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: layout.streamRowSpacing) {
-                    ForEach(streams) { stream in
-                        Button {
-                            onSelect(stream)
-                        } label: {
-                            StreamCard(stream: stream, titleSize: titleSize, badgeSize: badgeSize)
-                        }
-                        .liquidGlassProminentButton()
-                        .focused(focus, equals: .stream(stream.id))
-                        .accessibilityIdentifier("home.stream.\(stream.id)")
-                        .accessibilityLabel("\(stream.title), \(stream.badge.rawValue)")
+                .minimumScaleFactor(0.6)
+                .accessibilityIdentifier("home.countdown")
+                .accessibilityLabel(countdown.heroText)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(launchName)
+                    .font(.system(size: launchNameSize, weight: .semibold))
+                    .foregroundStyle(Theme.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text("·")
+                    .foregroundStyle(Theme.quiet)
+                Text(padLine)
+                    .font(.system(size: padSize))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("home.net")
+            }
+            Button(action: onWatchLive) {
+                HStack(spacing: 10) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: watchLiveSize * 0.7, weight: .bold))
+                    Text("Watch Live")
+                        .font(.system(size: watchLiveSize, weight: .semibold))
+                }
+                .frame(minWidth: layout.watchLiveMinWidth, minHeight: layout.watchLiveMinHeight)
+            }
+            .liquidGlassCapsuleButton()
+            .focused(focus, equals: .watchLive)
+            .accessibilityIdentifier("home.watchLive")
+            .padding(.top, 8)
+        }
+        .focusSection()
+    }
+}
+
+private struct SpaceXStandbyModal: View {
+    var copy: SpaceXStandbyCopy
+    var countdownSize: CGFloat
+    var focus: FocusState<HomeFocus?>.Binding
+    var onWatchNASA: () -> Void
+    var onBack: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.68)
+                .ignoresSafeArea()
+            VStack(spacing: 18) {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(Theme.standbyRed)
+                        .frame(width: 8, height: 8)
+                    Text(copy.pill)
+                        .font(.system(size: 14, weight: .bold))
+                        .tracking(0.8)
+                }
+                .foregroundStyle(Theme.primaryText)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background(Theme.restFill, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.restBorder, lineWidth: 1))
+
+                Text(copy.title)
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(Theme.primaryText)
+                    .multilineTextAlignment(.center)
+                Text(copy.subtitle)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                Text(copy.countdown)
+                    .font(.system(size: countdownSize, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.primaryText)
+                    .padding(.top, 4)
+
+                if let nasaLiveLine = copy.nasaLiveLine {
+                    Rectangle()
+                        .fill(Theme.hairline)
+                        .frame(height: 1)
+                        .padding(.vertical, 4)
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(Theme.liveGreen)
+                            .frame(width: 8, height: 8)
+                        Text(nasaLiveLine)
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(Theme.primaryText)
                     }
                 }
-                .padding(.vertical, layout.streamFocusPadding)
-                .padding(.horizontal, layout.streamFocusPadding * 0.85)
+
+                HStack(spacing: 16) {
+                    Button(action: onWatchNASA) {
+                        HStack(spacing: 8) {
+                            if copy.fallbackIsLive {
+                                Circle()
+                                    .fill(Theme.liveGreen)
+                                    .frame(width: 8, height: 8)
+                            }
+                            Text(copy.watchFallbackTitle)
+                                .font(.system(size: 22, weight: .semibold))
+                        }
+                        .frame(minWidth: 280, minHeight: 56)
+                    }
+                    .liquidGlassProminentButton()
+                    .focused(focus, equals: .standbyWatchNASA)
+                    .accessibilityIdentifier("home.watchNASA")
+
+                    Button(action: onBack) {
+                        Text(copy.backTitle)
+                            .font(.system(size: 22, weight: .semibold))
+                            .frame(minWidth: 220, minHeight: 56)
+                    }
+                    .liquidGlassSecondaryButton()
+                    .focused(focus, equals: .standbyBack)
+                    .accessibilityIdentifier("home.backHome")
+                }
+                .padding(.top, 8)
+
+                Text(copy.menuHint)
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.quiet)
+                    .padding(.top, 4)
             }
-            .scrollClipDisabled()
+            .padding(.horizontal, 48)
+            .padding(.vertical, 40)
+            .frame(maxWidth: 760)
+            .liquidGlassCard(cornerRadius: 28)
+            .focusSection()
         }
-    }
-}
-
-private struct HomeConditionsGrid: View {
-    var conditions: StarbaseConditions
-    var sectionSize: CGFloat
-    var titleSize: CGFloat
-    var valueSize: CGFloat
-    var lineSize: CGFloat
-    var freshnessSize: CGFloat
-    var surfaceLines: [String]
-    var windsLines: [String]
-    var beachLines: [String]
-    var visibilityLines: [String]
-    var tileFallback: (FeedLoadState) -> String
-    @Environment(\.homeLayout) private var layout
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: layout.headerStackSpacing * 2) {
-            Text("Starbase Conditions")
-                .font(.system(size: sectionSize, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-            LazyVGrid(columns: layout.conditionGridItems, alignment: .leading, spacing: layout.conditionGridSpacing) {
-                ConditionTile(
-                    identifier: "home.condition.surface",
-                    title: "Surface",
-                    value: conditions.surface.value?.temperatureHeadline ?? tileFallback(conditions.surface.state),
-                    lines: surfaceLines,
-                    snapshot: conditions.surface.lastUpdated,
-                    state: conditions.surface.state,
-                    titleSize: titleSize,
-                    valueSize: valueSize,
-                    lineSize: lineSize,
-                    freshnessSize: freshnessSize
-                )
-                ConditionTile(
-                    identifier: "home.condition.winds",
-                    title: "Upper winds",
-                    value: conditions.upperWinds.value?.surfaceLine ?? tileFallback(conditions.upperWinds.state),
-                    lines: windsLines,
-                    snapshot: conditions.upperWinds.lastUpdated,
-                    state: conditions.upperWinds.state,
-                    titleSize: titleSize,
-                    valueSize: valueSize,
-                    lineSize: lineSize,
-                    freshnessSize: freshnessSize
-                )
-                ConditionTile(
-                    identifier: "home.condition.beach",
-                    title: "Beach & road",
-                    value: conditions.beachAccess.value?.summaryLine ?? tileFallback(conditions.beachAccess.state),
-                    lines: beachLines,
-                    snapshot: conditions.beachAccess.lastUpdated,
-                    state: conditions.beachAccess.state,
-                    titleSize: titleSize,
-                    valueSize: valueSize,
-                    lineSize: lineSize,
-                    freshnessSize: freshnessSize
-                )
-                ConditionTile(
-                    identifier: "home.condition.visibility",
-                    title: "Visibility",
-                    value: conditions.surface.value?.visibilityHeadline ?? tileFallback(conditions.surface.state),
-                    lines: visibilityLines,
-                    snapshot: conditions.surface.lastUpdated,
-                    state: conditions.surface.state,
-                    titleSize: titleSize,
-                    valueSize: valueSize,
-                    lineSize: lineSize,
-                    freshnessSize: freshnessSize
-                )
-            }
-        }
-        .accessibilityIdentifier("home.conditions")
-    }
-}
-
-struct StatusPill: View {
-    var status: LaunchStatus
-    var fontSize: CGFloat = 26
-    var compact: Bool = false
-    var accessibilityIdentifier: String = "home.statusPill"
-
-    var body: some View {
-        Text(status.pillText)
-            .font(.system(size: fontSize, weight: .heavy))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, compact ? 12 : 18)
-            .padding(.vertical, compact ? 5 : 8)
-            .foregroundStyle(StatusStyle.color(for: status))
-            .liquidGlassCapsule(tint: StatusStyle.color(for: status))
-            .accessibilityIdentifier(accessibilityIdentifier)
-            .accessibilityLabel(status.pillText)
-    }
-}
-
-struct StreamCard: View {
-    var stream: StreamSource
-    var titleSize: CGFloat = 28
-    var badgeSize: CGFloat = 12
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.homeLayout) private var layout
-    @State private var pulse = false
-
-    private var isLive: Bool { stream.badge == .live }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(stream.title)
-                .font(.system(size: titleSize, weight: .bold))
-                .lineLimit(2)
-                .minimumScaleFactor(0.65)
-                .allowsTightening(true)
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(isLive ? Theme.liveDot : Color.white.opacity(0.45))
-                    .frame(width: 8, height: 8)
-                    .opacity(isLive && pulse && !reduceMotion ? 0.45 : 1)
-                    .scaleEffect(isLive && pulse && !reduceMotion ? 0.86 : 1)
-                Text(isLive ? "LIVE" : "STANDBY")
-                    .font(.system(size: badgeSize, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Color.black.opacity(0.72), in: Capsule())
-        }
-        .frame(minWidth: layout.streamMinWidth, minHeight: layout.streamMinHeight)
-        .onAppear(perform: updatePulse)
-        .onChange(of: stream.badge) { _, _ in
-            updatePulse()
-        }
-    }
-
-    private func updatePulse() {
-        guard isLive, !reduceMotion else {
-            pulse = false
-            return
-        }
-        pulse = false
-        withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
-            pulse = true
-        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.standbyModal")
     }
 }
 
@@ -622,18 +675,19 @@ struct ConditionTile: View {
     var lineSize: CGFloat = 24
     var freshnessSize: CGFloat = 19
     @Environment(\.homeLayout) private var layout
+    @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title.uppercased())
                 .font(.system(size: titleSize, weight: .bold))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(isFocused ? Color.white : Theme.muted)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .allowsTightening(true)
             Text(value)
                 .font(.system(size: valueSize, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
+                .foregroundStyle(isFocused ? Color.white : Theme.primaryText)
                 .lineLimit(2)
                 .minimumScaleFactor(0.72)
                 .allowsTightening(true)
@@ -671,108 +725,154 @@ struct ConditionTile: View {
     }
 }
 
-private struct HomeUpcomingGrid: View {
-    var launches: [Launch]
+private struct HomeConditionsGrid: View {
+    var conditions: StarbaseConditions
     var sectionSize: CGFloat
-    var timingSize: CGFloat
-    var nameSize: CGFloat
+    var titleSize: CGFloat
+    var valueSize: CGFloat
     var lineSize: CGFloat
-    var statusSize: CGFloat
+    var freshnessSize: CGFloat
+    var surfaceLines: [String]
+    var windsLines: [String]
+    var beachLines: [String]
+    var visibilityLines: [String]
+    var tileFallback: (FeedLoadState) -> String
+    var focus: FocusState<HomeFocus?>.Binding
+    @Environment(\.homeLayout) private var layout
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: layout.headerStackSpacing * 2) {
+            Text("Starbase Conditions")
+                .font(.system(size: sectionSize, weight: .semibold))
+                .foregroundStyle(Theme.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Grid(alignment: .topLeading, horizontalSpacing: layout.conditionGridSpacing, verticalSpacing: layout.conditionGridSpacing) {
+                GridRow {
+                conditionButton(id: "surface") {
+                    ConditionTile(
+                        identifier: "home.condition.surface",
+                        title: "Surface",
+                        value: conditions.surface.value?.temperatureHeadline ?? tileFallback(conditions.surface.state),
+                        lines: surfaceLines,
+                        snapshot: conditions.surface.lastUpdated,
+                        state: conditions.surface.state,
+                        titleSize: titleSize,
+                        valueSize: valueSize,
+                        lineSize: lineSize,
+                        freshnessSize: freshnessSize
+                    )
+                }
+                conditionButton(id: "winds") {
+                    ConditionTile(
+                        identifier: "home.condition.winds",
+                        title: "Upper winds",
+                        value: conditions.upperWinds.value?.surfaceLine ?? tileFallback(conditions.upperWinds.state),
+                        lines: windsLines,
+                        snapshot: conditions.upperWinds.lastUpdated,
+                        state: conditions.upperWinds.state,
+                        titleSize: titleSize,
+                        valueSize: valueSize,
+                        lineSize: lineSize,
+                        freshnessSize: freshnessSize
+                    )
+                }
+                conditionButton(id: "beach") {
+                    ConditionTile(
+                        identifier: "home.condition.beach",
+                        title: "Beach & road",
+                        value: conditions.beachAccess.value?.summaryLine ?? tileFallback(conditions.beachAccess.state),
+                        lines: beachLines,
+                        snapshot: conditions.beachAccess.lastUpdated,
+                        state: conditions.beachAccess.state,
+                        titleSize: titleSize,
+                        valueSize: valueSize,
+                        lineSize: lineSize,
+                        freshnessSize: freshnessSize
+                    )
+                }
+                conditionButton(id: "visibility") {
+                    ConditionTile(
+                        identifier: "home.condition.visibility",
+                        title: "Visibility",
+                        value: conditions.surface.value?.visibilityHeadline ?? tileFallback(conditions.surface.state),
+                        lines: visibilityLines,
+                        snapshot: conditions.surface.lastUpdated,
+                        state: conditions.surface.state,
+                        titleSize: titleSize,
+                        valueSize: valueSize,
+                        lineSize: lineSize,
+                        freshnessSize: freshnessSize
+                    )
+                }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.conditions")
+    }
+
+    private func conditionButton<Content: View>(id: String, @ViewBuilder content: () -> Content) -> some View {
+        Button(action: {}) {
+            content()
+        }
+        .liquidGlassCardButton(cornerRadius: CGFloat(layout.conditionCardCornerRadius))
+        .focused(focus, equals: .condition(id))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.condition.\(id)")
+    }
+}
+
+private struct HomeUpcomingGrid: View {
+    var items: [HomeUpcomingItem]
+    var nameSize: CGFloat
     var focus: FocusState<HomeFocus?>.Binding
     @Environment(\.homeLayout) private var layout
 
     var body: some View {
         VStack(alignment: .leading, spacing: layout.headerStackSpacing * 2) {
             Text("Upcoming")
-                .font(.system(size: sectionSize, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Theme.quiet)
                 .accessibilityIdentifier("home.upcoming")
             LazyVGrid(columns: layout.upcomingGridItems, alignment: .leading, spacing: layout.upcomingGridSpacing) {
-                ForEach(launches) { launch in
+                ForEach(items) { item in
                     Button(action: {}) {
-                        UpcomingLaunchCard(
-                            launch: launch,
-                            timingSize: timingSize,
-                            nameSize: nameSize,
-                            lineSize: lineSize,
-                            statusSize: statusSize
-                        )
+                        UpcomingLaunchCard(item: item, nameSize: nameSize)
                     }
                     .liquidGlassCardButton(cornerRadius: CGFloat(layout.conditionCardCornerRadius))
-                    .focused(focus, equals: .upcoming(launch.id))
-                    .accessibilityIdentifier("home.upcoming.\(launch.id)")
-                    .accessibilityLabel(upcomingAccessibilityLabel(launch))
+                    .focused(focus, equals: .upcoming(item.id))
+                    .accessibilityIdentifier("home.upcoming.\(item.id)")
+                    .accessibilityLabel("\(item.eyebrow), \(item.title)")
                 }
             }
         }
         .padding(.bottom, layout.streamFocusPadding)
     }
-
-    private func upcomingAccessibilityLabel(_ launch: Launch) -> String {
-        let timing = UpcomingLaunchFormatting.timingTag(
-            net: launch.net,
-            now: Date(),
-            timeZone: .autoupdatingCurrent
-        )
-        let net = UpcomingLaunchFormatting.netLine(launch: launch, timeZone: .autoupdatingCurrent)
-        return "\(timing), \(launch.name), \(launch.status.pillText), \(net)"
-    }
 }
 
 private struct UpcomingLaunchCard: View {
-    var launch: Launch
-    var timingSize: CGFloat
+    var item: HomeUpcomingItem
     var nameSize: CGFloat
-    var lineSize: CGFloat
-    var statusSize: CGFloat
     @Environment(\.homeLayout) private var layout
+    @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                Text(timingTag)
-                    .font(.system(size: timingSize, weight: .bold))
-                    .foregroundStyle(Theme.accent)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .allowsTightening(true)
-                Spacer(minLength: 8)
-                StatusPill(
-                    status: launch.status,
-                    fontSize: statusSize,
-                    compact: true,
-                    accessibilityIdentifier: "home.upcoming.\(launch.id).status"
-                )
-            }
-            Text(launch.name)
+            Text(item.eyebrow)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(isFocused ? Color.white : Theme.muted)
+                .tracking(0.7)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(item.title)
                 .font(.system(size: nameSize, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
-                .lineLimit(1)
+                .foregroundStyle(isFocused ? Color.white : Theme.primaryText)
+                .lineLimit(2)
                 .minimumScaleFactor(0.75)
-                .allowsTightening(true)
-            Text(netLine)
-                .font(.system(size: lineSize))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .allowsTightening(true)
         }
         .padding(layout.conditionCardPadding)
         .frame(maxWidth: .infinity, minHeight: layout.upcomingCardMinHeight, alignment: .topLeading)
         .solidHomeCard(cornerRadius: layout.conditionCardCornerRadius)
-    }
-
-    private var timingTag: String {
-        UpcomingLaunchFormatting.timingTag(
-            net: launch.net,
-            now: Date(),
-            timeZone: .autoupdatingCurrent
-        )
-    }
-
-    private var netLine: String {
-        UpcomingLaunchFormatting.netLine(launch: launch, timeZone: .autoupdatingCurrent)
     }
 }

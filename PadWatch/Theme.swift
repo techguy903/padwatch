@@ -9,26 +9,31 @@ enum TVOverscan {
 }
 
 enum Theme {
-    /// Pure OLED black. Liquid Glass needs a true black field so the horizon glow
-    /// can read as depth without lifting the rest of the screen.
+    /// Pure OLED black canvas for the 10-foot Home layout.
     static let background = Color(hex: 0x000000)
+    /// Resting pill / utility fill.
+    static let restFill = Color(hex: 0x141518)
+    /// Resting card fill.
     static let card = Color(hex: 0x16181C)
     static let stroke = Color(hex: 0x2F3336)
-    /// Resting hairline on solid Home cards. Reads as a crisp edge over `#16181C` and `#000000`.
-    static let cardHairline = Color(white: 0.6, opacity: 0.25)
+    static let cardHairline = Color.white.opacity(0.18)
+    static let restBorder = Color.white.opacity(0.16)
+    static let focusBorder = Color.white.opacity(0.68)
+    static let hairline = Color.white.opacity(0.18)
     static let primaryText = Color(hex: 0xF0F0FA)
-    static let muted = Color(hex: 0xA7A9AC)
-    /// Quiet freshness timestamps, readable at 10 feet without competing with tile values.
+    static let muted = Color(hex: 0xA1A1AA)
     static let quiet = Color(hex: 0x71767B)
-    /// X Blue. Primary accent for Watch Live, stream buttons, the `T-` sign, and tile headers.
+    /// Kept for player chrome that still reads `Theme.accent`. Home uses monochrome glass.
     static let accent = Color(hex: 0x1D9BF0)
-    /// Kept so existing call sites can move to `Theme.accent` without a flag day.
     static let amber = accent
     static let horizon = Color(hex: 0x005288)
     static let go = Color(red: 0.36, green: 0.86, blue: 0.58)
     static let hold = Color(red: 0.96, green: 0.74, blue: 0.32)
     static let scrubbed = Color(red: 0.94, green: 0.38, blue: 0.34)
-    static let liveDot = Color(hex: 0xEF4444)
+    static let liveGreen = Color(hex: 0x22C55E)
+    static let standbyRed = Color(hex: 0xEF4444)
+    static let liveDot = standbyRed
+    static let focusGlass = Color(red: 22 / 255, green: 24 / 255, blue: 28 / 255, opacity: 0.42)
 }
 
 extension Color {
@@ -48,8 +53,7 @@ struct HorizonGlow: View {
     var body: some View {
         RadialGradient(
             stops: [
-                .init(color: Theme.horizon.opacity(0.18), location: 0),
-                .init(color: Theme.accent.opacity(0.06), location: 0.42),
+                .init(color: Theme.horizon.opacity(0.10), location: 0),
                 .init(color: Theme.background, location: 1)
             ],
             center: UnitPoint(x: 0.26, y: 0.0),
@@ -90,61 +94,70 @@ enum StatusStyle {
     }
 }
 
-// MARK: - Liquid Glass modifiers
-//
-// tvOS 26 APIs are compiled only when the SDK ships them (`compiler(>=6.2)`,
-// Xcode 26 / Swift 6.2). Runtime availability still gates tvOS 17–25, which
-// keep a charcoal + ultra-thin material fallback.
+// MARK: - Focused Liquid Glass tokens
+
+enum FocusedLiquidGlass {
+    static let specular = LinearGradient(
+        colors: [Color.white.opacity(0.30), Color.clear],
+        startPoint: UnitPoint(x: 0.08, y: 0.0),
+        endPoint: UnitPoint(x: 0.92, y: 1.0)
+    )
+}
+
+struct FocusedLiquidGlassFill<S: InsettableShape>: View {
+    var shape: S
+    var focused: Bool
+    var restFill: Color
+
+    var body: some View {
+        shape
+            .fill(focused ? Theme.focusGlass : restFill)
+            .overlay {
+                if focused {
+                    shape.fill(FocusedLiquidGlass.specular)
+                }
+            }
+            .overlay {
+                shape.strokeBorder(
+                    focused ? Theme.focusBorder : Theme.restBorder,
+                    lineWidth: 1
+                )
+            }
+            .overlay(alignment: .top) {
+                if focused {
+                    shape
+                        .strokeBorder(Color.white.opacity(0.34), lineWidth: 1)
+                        .mask(
+                            LinearGradient(
+                                colors: [Color.white, Color.clear],
+                                startPoint: .top,
+                                endPoint: .center
+                            )
+                        )
+                        .padding(1)
+                }
+            }
+    }
+}
 
 struct LiquidGlassCardModifier: ViewModifier {
     var cornerRadius: CGFloat = 22
     var tint: Color = Theme.card.opacity(0.35)
+    @Environment(\.isFocused) private var isFocused
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(tvOS 26.0, *) {
-            content
-                .glassEffect(
-                    .regular.tint(tint),
-                    in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                )
-        } else {
-            fallback(content)
-        }
-        #else
-        fallback(content)
-        #endif
-    }
-
-    private func fallback(_ content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
             .background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Theme.card)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(.ultraThinMaterial)
-                    }
+                FocusedLiquidGlassFill(shape: shape, focused: isFocused, restFill: Theme.card)
             }
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.24), Theme.stroke],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 1
-                    )
-            }
-            .clipped()
+            .clipShape(shape)
     }
 }
 
-/// Opaque Home card chrome for the Countdown Hero, Starbase Conditions, and Upcoming cards.
-/// Flat `Theme.card` (`#16181C`) fill and a 1pt `Theme.cardHairline` border.
 struct SolidHomeCardModifier: ViewModifier {
     var cornerRadius: CGFloat = 22
+    @Environment(\.isFocused) private var isFocused
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -152,9 +165,8 @@ struct SolidHomeCardModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(Theme.card, in: shape)
-            .overlay {
-                shape.strokeBorder(Theme.cardHairline, lineWidth: 1)
+            .background {
+                FocusedLiquidGlassFill(shape: shape, focused: isFocused, restFill: Theme.card)
             }
             .clipShape(shape)
     }
@@ -162,31 +174,18 @@ struct SolidHomeCardModifier: ViewModifier {
 
 struct LiquidGlassCapsuleModifier: ViewModifier {
     var tint: Color
+    @Environment(\.isFocused) private var isFocused
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(tvOS 26.0, *) {
-            content
-                .glassEffect(.regular.tint(tint.opacity(0.25)), in: Capsule())
-        } else {
-            fallback(content)
-        }
-        #else
-        fallback(content)
-        #endif
-    }
-
-    private func fallback(_ content: Content) -> some View {
         content
-            .background(tint.opacity(0.18), in: Capsule())
-            .overlay(Capsule().stroke(tint, lineWidth: 2))
+            .background {
+                FocusedLiquidGlassFill(shape: Capsule(), focused: isFocused, restFill: Theme.restFill)
+            }
     }
 }
 
-/// Custom tvOS button chrome. System `.glassProminent`, `.borderedProminent`,
-/// `.glass`, and `.card` styles paint a bright white focus fill that washes out
-/// white labels and the X Blue surface. This style keeps the fill and draws a
-/// border, glow, and slight scale when the control is focused.
+/// Custom tvOS button chrome. Resting controls stay matte; focus takes the
+/// translucent Liquid Glass sheen, bright hairline, and inset top rim.
 struct PadWatchButtonStyle: ButtonStyle {
     enum Variant {
         case prominent
@@ -215,88 +214,75 @@ private struct PadWatchButtonChrome: View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     }
 
-    private var labelColor: Color {
-        variant == .prominent ? Color.white : Theme.primaryText
-    }
-
-    private var unfocusedBorder: Color {
-        variant == .prominent ? Color.white.opacity(0.18) : Theme.stroke
-    }
-
     private var scale: CGFloat {
         if configuration.isPressed { return 0.97 }
-        return isFocused ? 1.04 : 1.0
+        return isFocused ? 1.03 : 1.0
     }
 
     var body: some View {
         configuration.label
-            .foregroundStyle(labelColor)
+            .foregroundStyle(isFocused ? Color.white : (variant == .prominent ? Theme.primaryText : Theme.muted))
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
-            .modifier(PadWatchButtonSurface(variant: variant, shape: shape))
-            .overlay {
-                shape.strokeBorder(
-                    isFocused ? Theme.primaryText : unfocusedBorder,
-                    lineWidth: isFocused ? 3 : 1
+            .background {
+                FocusedLiquidGlassFill(
+                    shape: shape,
+                    focused: isFocused,
+                    restFill: variant == .prominent ? Theme.card : Theme.restFill
                 )
             }
             .contentShape(shape)
-            .shadow(
-                color: isFocused ? Theme.accent.opacity(0.65) : .clear,
-                radius: isFocused ? 16 : 0,
-                y: isFocused ? 4 : 0
-            )
             .scaleEffect(scale)
             .animation(.easeOut(duration: 0.16), value: isFocused)
             .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
     }
 }
 
-private struct PadWatchButtonSurface: ViewModifier {
-    var variant: PadWatchButtonStyle.Variant
-    var shape: RoundedRectangle
-
-    func body(content: Content) -> some View {
-        switch variant {
-        case .prominent:
-            prominent(content)
-        case .secondary:
-            secondary(content)
-        }
+struct PadWatchCapsuleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        PadWatchCapsuleButtonChrome(configuration: configuration)
     }
+}
 
-    @ViewBuilder
-    private func prominent(_ content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(tvOS 26.0, *) {
-            content
-                .background(Theme.accent.opacity(0.85), in: shape)
-                .glassEffect(.regular.tint(Theme.accent.opacity(0.85)), in: shape)
-        } else {
-            content
-                .background(Theme.accent, in: shape)
-        }
-        #else
-        content
-            .background(Theme.accent, in: shape)
-        #endif
+private struct PadWatchCapsuleButtonChrome: View {
+    let configuration: ButtonStyle.Configuration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        configuration.label
+            .foregroundStyle(isFocused ? Color.white : Theme.muted)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .background {
+                FocusedLiquidGlassFill(shape: Capsule(), focused: isFocused, restFill: Theme.restFill)
+            }
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.97 : (isFocused ? 1.03 : 1.0))
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
     }
+}
 
-    @ViewBuilder
-    private func secondary(_ content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(tvOS 26.0, *) {
-            content
-                .background(Theme.card, in: shape)
-                .glassEffect(.regular.tint(Theme.card.opacity(0.5)), in: shape)
-        } else {
-            content
-                .background(Theme.card, in: shape)
-        }
-        #else
-        content
-            .background(Theme.card, in: shape)
-        #endif
+struct PadWatchUtilityButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        PadWatchUtilityButtonChrome(configuration: configuration)
+    }
+}
+
+private struct PadWatchUtilityButtonChrome: View {
+    let configuration: ButtonStyle.Configuration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        configuration.label
+            .foregroundStyle(isFocused ? Color.white : Theme.muted)
+            .background {
+                FocusedLiquidGlassFill(shape: Circle(), focused: isFocused, restFill: Theme.restFill)
+            }
+            .contentShape(Circle())
+            .scaleEffect(configuration.isPressed ? 0.97 : (isFocused ? 1.04 : 1.0))
+            .animation(.easeOut(duration: 0.16), value: isFocused)
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
     }
 }
 
@@ -321,13 +307,19 @@ extension View {
         buttonStyle(PadWatchButtonStyle(variant: .secondary))
     }
 
+    func liquidGlassCapsuleButton() -> some View {
+        buttonStyle(PadWatchCapsuleButtonStyle())
+    }
+
+    func liquidGlassUtilityButton() -> some View {
+        buttonStyle(PadWatchUtilityButtonStyle())
+    }
+
     func liquidGlassCardButton(cornerRadius: CGFloat = 22) -> some View {
         buttonStyle(PadWatchCardButtonStyle(cornerRadius: cornerRadius))
     }
 }
 
-/// Focus chrome for large Home cards. Keeps the `#16181C` fill and `#F0F0FA` type
-/// intact, then draws a 2pt `#1D9BF0` accent border and X Blue glow.
 struct PadWatchCardButtonStyle: ButtonStyle {
     var cornerRadius: CGFloat = 22
 
@@ -345,26 +337,10 @@ private struct PadWatchCardButtonChrome: View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     }
 
-    private var scale: CGFloat {
-        if configuration.isPressed { return 0.97 }
-        return isFocused ? 1.04 : 1.0
-    }
-
     var body: some View {
         configuration.label
-            .overlay {
-                shape.strokeBorder(
-                    isFocused ? Theme.accent : Color.clear,
-                    lineWidth: isFocused ? 2 : 0
-                )
-            }
             .contentShape(shape)
-            .shadow(
-                color: isFocused ? Theme.accent.opacity(0.65) : .clear,
-                radius: isFocused ? 16 : 0,
-                y: isFocused ? 4 : 0
-            )
-            .scaleEffect(scale)
+            .scaleEffect(configuration.isPressed ? 0.98 : (isFocused ? 1.02 : 1.0))
             .animation(.easeOut(duration: 0.16), value: isFocused)
             .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
     }

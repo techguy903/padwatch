@@ -148,7 +148,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
 
         let sectionSpacing = space(18)
         let conditionGridSpacing = space(18)
-        let upcomingGridSpacing = space(18)
+        let upcomingGridSpacing = space(28)
         // Keep a 10-foot readability floor so compact canvases drop columns
         // instead of squeezing four telemetry cards into unreadably narrow tiles.
         let conditionMinCardWidth = max(size(280), 200)
@@ -171,30 +171,28 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
         }
 
         let conditionCardMinHeight = size(230) * verticalCompression
-        let upcomingCardMinHeight = size(172) * verticalCompression
-        let upcomingSectionReservedHeight = type(29) + space(8) + upcomingCardMinHeight
+        let upcomingCardMinHeight = size(148) * verticalCompression
+        let upcomingSectionReservedHeight = type(22) + space(8) + upcomingCardMinHeight
             + (upcomingColumnCount == 1 ? upcomingCardMinHeight + upcomingGridSpacing : 0)
         let visibleUpcomingCount = max(upcomingLaunchCount, 0)
 
+        // Above-the-fold: top bar, quiet countdown hero, Watch Live, and the Upcoming row.
+        // Starbase Conditions stay fully available below the fold.
         let estimatedCurrentHomeHeight =
             verticalMargin * 2
-            + type(36) + space(4) + type(23)
+            + size(35)
             + sectionSpacing
-            + space(20) * 2
-            + type(50) + space(10) + type(32) + space(6) + type(23)
+            + space(48)
+            + type(18) + space(12) + type(72) + space(12) + type(28) + space(8) + type(22)
+            + space(18)
+            + size(56)
             + sectionSpacing
-            + size(64) + space(16)
-            + sectionSpacing
-            + type(29) + space(8) + size(72) + space(28)
-            + sectionSpacing
-            + type(29) + space(8) + conditionCardMinHeight * Double(conditionColumnCount == 4 ? 1 : (conditionColumnCount == 2 ? 2 : 4))
-            + (conditionColumnCount == 4 ? 0 : conditionGridSpacing * Double(conditionColumnCount == 2 ? 1 : 3))
+            + upcomingSectionReservedHeight
 
         let fits = estimatedCurrentHomeHeight <= height + 1
         let contentHeight = rawContentHeight
-        // The live dashboard stays above the fold. Upcoming cards sit below it,
-        // so Home scrolls whenever at least one follow-on launch is present.
-        let prefersScrolling = !fits || visibleUpcomingCount >= 1
+        // Conditions sit below the fold, so Home always scrolls.
+        let prefersScrolling = true
 
         return HomeLayoutMetrics(
             screenWidth: width,
@@ -222,11 +220,11 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             upcomingGridSpacing: upcomingGridSpacing,
             brandFontSize: type(36),
             locationFontSize: type(23),
-            countdownFontSize: type(50),
-            launchNameFontSize: type(32),
-            netFontSize: type(23),
-            statusFontSize: type(26),
-            watchLiveFontSize: type(32),
+            countdownFontSize: type(72),
+            launchNameFontSize: type(28),
+            netFontSize: type(22),
+            statusFontSize: type(18),
+            watchLiveFontSize: type(26),
             aboutFontSize: type(23),
             sectionFontSize: type(29),
             streamTitleFontSize: type(28),
@@ -235,13 +233,13 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             tileValueFontSize: type(32),
             tileLineFontSize: type(24),
             tileFreshnessFontSize: type(19),
-            watchLiveMinWidth: size(420),
-            watchLiveMinHeight: size(64),
-            aboutMinWidth: size(220),
-            aboutMinHeight: size(64),
-            refreshMinWidth: size(280),
-            streamMinWidth: size(320),
-            streamMinHeight: size(72),
+            watchLiveMinWidth: size(220),
+            watchLiveMinHeight: size(56),
+            aboutMinWidth: size(32),
+            aboutMinHeight: size(32),
+            refreshMinWidth: size(32),
+            streamMinWidth: size(148),
+            streamMinHeight: size(44),
             streamFocusPadding: space(14),
             conditionColumnCount: conditionColumnCount,
             conditionAdaptiveMinimum: conditionMinCardWidth,
@@ -262,7 +260,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     private static func uncompressedEstimate(scale: Double) -> Double {
         // Height of the live Home dashboard at this type scale, excluding margins
         // and the below-the-fold Upcoming row.
-        (36 + 4 + 23 + 20 + 20 + 50 + 10 + 32 + 6 + 23 + 64 + 16 + 29 + 8 + 72 + 28 + 29 + 8 + 230) * scale
+        (35 + 48 + 18 + 12 + 72 + 12 + 28 + 8 + 22 + 18 + 56 + 22 + 8 + 148) * scale
             + 18 * 4 * scale
     }
 }

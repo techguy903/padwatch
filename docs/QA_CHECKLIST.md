@@ -35,10 +35,10 @@ Locked checks before a TestFlight or App Store submission. A row is done only wh
 
 ## Siri Remote focus and Menu stack
 
-- [ ] Cold launch focuses Watch Live. Select opens the player.
-- [ ] Dismissing the player returns focus to the control that opened it: Watch Live, or the specific stream card.
-- [ ] About sits beside Watch Live. Right from Watch Live opens About. The conditions strip is fully visible at 1080p.
-- [ ] Focused SpaceX / NASA+ stream buttons keep a feathered X Blue glow. D-pad Down from the conditions strip reveals up to two Upcoming cards when later launches exist.
+- [ ] Cold launch focuses Watch Live. Select opens the player when SpaceX is live, or the SpaceX standby modal when SpaceX is standing by.
+- [ ] Dismissing the player returns focus to the control that opened it: Watch Live, or the specific stream pill.
+- [ ] About and Refresh sit at the top-right after the Starbase readout. The Upcoming row is above the fold, and the conditions strip is reachable by scrolling down at 1080p.
+- [ ] Focused Watch Live, SpaceX / NASA+ pills, Refresh / About, Upcoming, and Conditions cards use the monochrome Focused Liquid Glass treatment. Focusing NASA+ shows the Now Playing preview with no technical stream badges.
 - [ ] Play/Pause toggles the current item. Menu closes an overlay first, then leaves the player, then leaves Home for the Apple TV home screen.
 - [ ] Swipe up opens the horizontal stream shelf along the bottom. Swipe down opens the HUD, which dismisses itself after about 10 seconds. The gesture hint fades after about 5 seconds of playback.
 
