@@ -43,24 +43,32 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["home.brandMark"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.descendants(matching: .any)["home.standbyBackground"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.descendants(matching: .any)["home.conditionsReadout"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["Starbase Conditions"].isHittable)
         XCTAssertTrue(
             app.staticTexts["home.conditionsReadout"].label.contains("mph")
                 || app.descendants(matching: .any)["home.conditionsReadout"].label.contains("mph")
         )
 
-        for _ in 0..<10 {
-            if app.descendants(matching: .any)["home.condition.surface"].exists { break }
-            XCUIRemote.shared.press(.down)
-        }
+        let conditionsHeading = app.descendants(matching: .any)["home.conditionsHeading"]
+        XCTAssertTrue(conditionsHeading.waitForExistence(timeout: 3))
+        XCTAssertTrue(conditionsHeading.isHittable)
+        XCTAssertTrue(app.staticTexts["Upcoming"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["home.conditions"].waitForExistence(timeout: 3))
         for name in ["surface", "winds", "beach", "visibility"] {
             let tile = app.descendants(matching: .any)["home.condition.\(name)"]
             XCTAssertTrue(tile.waitForExistence(timeout: 3), name)
+            XCTAssertTrue(tile.isHittable, name)
             let updated = app.staticTexts["home.condition.\(name).updated"]
             if updated.exists {
                 XCTAssertTrue(updated.label.contains("Last updated"), updated.label)
             }
+        }
+
+        let screenHeight = app.windows.firstMatch.frame.height
+        XCTAssertGreaterThan(screenHeight, 0)
+        XCTAssertLessThanOrEqual(conditionsHeading.frame.maxY, screenHeight - 40)
+        for name in ["surface", "winds", "beach", "visibility"] {
+            let tile = app.descendants(matching: .any)["home.condition.\(name)"]
+            XCTAssertLessThanOrEqual(tile.frame.maxY, screenHeight - 20, name)
         }
     }
 

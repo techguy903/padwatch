@@ -55,7 +55,7 @@ struct HomeView: View {
                         verticalSizeClass: verticalSizeClass,
                         upcomingLaunchCount: upcoming.count
                     )
-                    homeCanvas(metrics, upcoming: upcoming, viewportHeight: geo.size.height)
+                    homeCanvas(metrics, upcoming: upcoming)
                 }
                 if showStandbyModal {
                     SpaceXStandbyModal(
@@ -157,10 +157,9 @@ struct HomeView: View {
     @ViewBuilder
     private func homeCanvas(
         _ metrics: HomeLayoutMetrics,
-        upcoming: [HomeUpcomingItem],
-        viewportHeight: CGFloat
+        upcoming: [HomeUpcomingItem]
     ) -> some View {
-        let padded = homeStack(metrics, upcoming: upcoming, viewportHeight: viewportHeight)
+        let padded = homeStack(metrics, upcoming: upcoming)
             .padding(.leading, metrics.contentLeadingInset)
             .padding(.trailing, metrics.contentTrailingInset)
             .padding(.top, metrics.contentTopInset)
@@ -179,34 +178,23 @@ struct HomeView: View {
 
     private func homeStack(
         _ metrics: HomeLayoutMetrics,
-        upcoming: [HomeUpcomingItem],
-        viewportHeight: CGFloat
+        upcoming: [HomeUpcomingItem]
     ) -> some View {
-        // Fill the visible canvas so Starbase Conditions starts fully below the
-        // 1080p fold. `contentHeight` alone can leave the heading half-clipped
-        // when the GeometryReader reports the full screen and overscan padding
-        // is applied inside it.
-        let aboveFoldMinHeight = max(
-            CGFloat(metrics.contentHeight),
-            viewportHeight - CGFloat(metrics.contentTopInset)
-        )
-        return VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
-            VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
-                topBar(metrics)
+        VStack(alignment: .leading, spacing: 0) {
+            topBar(metrics)
+                .focusSection()
+            Color.clear
+                .frame(height: CGFloat(metrics.heroTopGap))
+                .accessibilityHidden(true)
+            heroBlock(metrics)
+            if !upcoming.isEmpty {
+                upcomingGrid(metrics, items: upcoming)
                     .focusSection()
-                Spacer(minLength: CGFloat(metrics.sectionSpacing) * 2.4)
-                heroBlock(metrics)
-                if !upcoming.isEmpty {
-                    upcomingGrid(metrics, items: upcoming)
-                        .focusSection()
-                        .padding(.top, metrics.sectionSpacing * 1.2)
-                }
-                Spacer(minLength: CGFloat(metrics.sectionSpacing) * 2.2)
+                    .padding(.top, metrics.homeBlockSpacing)
             }
-            .frame(minHeight: aboveFoldMinHeight, alignment: .topLeading)
             conditionsStrip(metrics)
                 .focusSection()
-                .padding(.top, metrics.sectionSpacing * 1.8)
+                .padding(.top, metrics.homeBlockSpacing)
         }
     }
 
@@ -266,10 +254,10 @@ struct HomeView: View {
         HomeConditionsGrid(
             conditions: model.conditions,
             sectionSize: homeFontSize(sectionMetric, layout: metrics),
-            titleSize: homeFontSize(tileTitleMetric, layout: metrics),
-            valueSize: homeFontSize(tileValueMetric, layout: metrics),
-            lineSize: homeFontSize(tileLineMetric, layout: metrics),
-            freshnessSize: homeFontSize(tileFreshnessMetric, layout: metrics),
+            titleSize: homeFontSize(16, layout: metrics),
+            valueSize: homeFontSize(24, layout: metrics),
+            lineSize: homeFontSize(16, layout: metrics),
+            freshnessSize: homeFontSize(14, layout: metrics),
             surfaceLines: surfaceLines,
             windsLines: windsLines,
             beachLines: beachLines,
@@ -383,19 +371,21 @@ private struct HomeTopBar: View {
     var onSelectStream: (StreamSource) -> Void
     var onRefresh: () -> Void
     var onAbout: () -> Void
+    @Environment(\.homeLayout) private var layout
+
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
             Image("BrandMark")
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
-                .frame(width: 54, height: 54)
+                .frame(width: layout.brandMarkSize, height: layout.brandMarkSize)
                 .accessibilityLabel("Liftoff TV")
                 .accessibilityIdentifier("home.brandMark")
 
             Rectangle()
                 .fill(Theme.hairline)
-                .frame(width: 1, height: 34)
+                .frame(width: 1, height: layout.brandMarkSize * 34 / 54)
 
             HStack(spacing: 10) {
                 ForEach(streams) { stream in
@@ -414,15 +404,16 @@ private struct HomeTopBar: View {
             Spacer(minLength: 16)
 
             Text(conditionsLine)
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(Theme.muted)
+                .font(.system(size: layout.conditionsReadoutFontSize, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.88))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.75)
+                .shadow(color: .black.opacity(0.65), radius: 4, y: 1)
                 .accessibilityIdentifier("home.conditionsReadout")
 
             Rectangle()
                 .fill(Theme.hairline)
-                .frame(width: 1, height: 34)
+                .frame(width: 1, height: layout.brandMarkSize * 34 / 54)
 
             utilityButton(
                 systemName: "arrow.clockwise",
@@ -480,7 +471,7 @@ private struct HomeTopBar: View {
         .frame(width: 32, height: 32)
         .overlay(alignment: captionAlignment) {
             Text(label)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: layout.utilityCaptionFontSize, weight: .medium))
                 .foregroundStyle(Color.white.opacity(0.85))
                 .lineLimit(1)
                 .padding(.horizontal, 8)
@@ -745,35 +736,33 @@ struct ConditionTile: View {
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title.uppercased())
                 .font(.system(size: titleSize, weight: .bold))
                 .foregroundStyle(isFocused ? Color.white : Theme.muted)
-                .lineLimit(2)
+                .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .allowsTightening(true)
             Text(value)
                 .font(.system(size: valueSize, weight: .semibold))
                 .foregroundStyle(isFocused ? Color.white : Theme.primaryText)
-                .lineLimit(2)
+                .lineLimit(1)
                 .minimumScaleFactor(0.72)
                 .allowsTightening(true)
-                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+            ForEach(Array(lines.prefix(2).enumerated()), id: \.offset) { _, line in
                 Text(line)
                     .font(.system(size: lineSize))
                     .foregroundStyle(Theme.muted)
-                    .lineLimit(3)
+                    .lineLimit(1)
                     .minimumScaleFactor(0.72)
                     .allowsTightening(true)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Text(freshness)
                 .font(.system(size: freshnessSize))
                 .foregroundStyle(state == .staleFallback ? Theme.hold : Theme.quiet)
-                .lineLimit(2)
+                .lineLimit(1)
                 .minimumScaleFactor(0.72)
                 .allowsTightening(true)
                 .accessibilityIdentifier("\(identifier).updated")
@@ -814,6 +803,7 @@ private struct HomeConditionsGrid: View {
                 .foregroundStyle(Theme.primaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
+                .accessibilityIdentifier("home.conditionsHeading")
             Grid(alignment: .topLeading, horizontalSpacing: layout.conditionGridSpacing, verticalSpacing: layout.conditionGridSpacing) {
                 GridRow {
                 conditionButton(id: "surface") {
@@ -914,7 +904,6 @@ private struct HomeUpcomingGrid: View {
                 }
             }
         }
-        .padding(.bottom, layout.streamFocusPadding)
     }
 }
 

@@ -37,6 +37,13 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     public var contentHeight: Double
 
     public var sectionSpacing: Double
+    /// Uniform 1080p gap between Watch Live → Upcoming and Upcoming → Conditions.
+    public var homeBlockSpacing: Double
+    /// Fixed gap from the top bar to the countdown hero.
+    public var heroTopGap: Double
+    public var brandMarkSize: Double
+    public var conditionsReadoutFontSize: Double
+    public var utilityCaptionFontSize: Double
     public var headerStackSpacing: Double
     public var heroStackSpacing: Double
     public var actionRowSpacing: Double
@@ -170,29 +177,34 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             upcomingColumnCount = 2
         }
 
-        let conditionCardMinHeight = size(230) * verticalCompression
-        let upcomingCardMinHeight = size(148) * verticalCompression
-        let upcomingSectionReservedHeight = type(22) + space(8) + upcomingCardMinHeight
+        let homeBlockSpacing = space(36)
+        let heroTopGap = space(152)
+        let conditionCardMinHeight = size(150) * verticalCompression
+        let upcomingCardMinHeight = size(142) * verticalCompression
+        let upcomingSectionReservedHeight = type(18) + space(8) + upcomingCardMinHeight
             + (upcomingColumnCount == 1 ? upcomingCardMinHeight + upcomingGridSpacing : 0)
         let visibleUpcomingCount = max(upcomingLaunchCount, 0)
+        let conditionsSectionReservedHeight = type(22) + space(8) + conditionCardMinHeight
+            * Double(conditionColumnCount == 4 ? 1 : (conditionColumnCount == 2 ? 2 : 4))
+            + (conditionColumnCount == 4 ? 0 : conditionGridSpacing * Double(conditionColumnCount == 2 ? 1 : 3))
 
-        // Above-the-fold: top bar, quiet countdown hero, Watch Live, and the Upcoming row.
-        // Starbase Conditions stay fully available below the fold.
+        // 1080p Home keeps the top bar, hero, Upcoming, and Starbase Conditions
+        // inside the safe area with a uniform 36 pt rhythm and no dead fold gap.
         let estimatedCurrentHomeHeight =
             verticalMargin * 2
-            + size(54)
-            + sectionSpacing
-            + space(48)
-            + type(18) + space(12) + type(72) + space(12) + type(28) + space(8) + type(22)
-            + space(18)
             + size(56)
-            + sectionSpacing
+            + heroTopGap
+            + type(18) + space(12) + type(72) + space(12) + type(28) + space(8) + type(22)
+            + space(8)
+            + size(56)
+            + homeBlockSpacing
             + upcomingSectionReservedHeight
+            + homeBlockSpacing
+            + conditionsSectionReservedHeight
 
         let fits = estimatedCurrentHomeHeight <= height + 1
         let contentHeight = rawContentHeight
-        // Conditions sit below the fold, so Home always scrolls.
-        let prefersScrolling = true
+        let prefersScrolling = !fits
 
         return HomeLayoutMetrics(
             screenWidth: width,
@@ -212,6 +224,11 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             contentWidth: contentWidth,
             contentHeight: contentHeight,
             sectionSpacing: sectionSpacing,
+            homeBlockSpacing: homeBlockSpacing,
+            heroTopGap: heroTopGap,
+            brandMarkSize: size(56),
+            conditionsReadoutFontSize: type(24),
+            utilityCaptionFontSize: type(19),
             headerStackSpacing: space(4),
             heroStackSpacing: space(10),
             actionRowSpacing: space(20),
@@ -244,7 +261,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             conditionColumnCount: conditionColumnCount,
             conditionAdaptiveMinimum: conditionMinCardWidth,
             conditionCardMinHeight: round(conditionCardMinHeight * 10) / 10,
-            conditionCardPadding: space(20),
+            conditionCardPadding: space(12),
             conditionCardCornerRadius: size(22),
             upcomingColumnCount: upcomingColumnCount,
             upcomingAdaptiveMinimum: upcomingMinCardWidth,
@@ -260,7 +277,6 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     private static func uncompressedEstimate(scale: Double) -> Double {
         // Height of the live Home dashboard at this type scale, excluding margins
         // and the below-the-fold Upcoming row.
-        (54 + 48 + 18 + 12 + 72 + 12 + 28 + 8 + 22 + 18 + 56 + 22 + 8 + 148) * scale
-            + 18 * 4 * scale
+        (56 + 152 + 18 + 12 + 72 + 12 + 28 + 8 + 22 + 8 + 56 + 36 + 18 + 8 + 142 + 36 + 22 + 8 + 150) * scale
     }
 }
