@@ -42,7 +42,7 @@ public struct KeychainTokenStore: TokenStoring {
     public var service: String
     public var account: String
 
-    public init(service: String = "com.padwatch.tvos", account: String = "x-api-bearer") {
+    public init(service: String = "com.liftofftv.tvos", account: String = "x-api-bearer") {
         self.service = service
         self.account = account
     }

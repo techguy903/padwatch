@@ -314,7 +314,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.padwatch.tvos;
+				PRODUCT_BUNDLE_IDENTIFIER = com.liftofftv.tvos;
 				PRODUCT_NAME = PadWatch;
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
@@ -331,7 +331,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.padwatch.tvos.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.liftofftv.tvos.uitests;
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
 				TEST_TARGET_NAME = PadWatch;
@@ -354,7 +354,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.padwatch.tvos;
+				PRODUCT_BUNDLE_IDENTIFIER = com.liftofftv.tvos;
 				PRODUCT_NAME = PadWatch;
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
@@ -429,7 +429,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.padwatch.tvos.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.liftofftv.tvos.uitests;
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
 				TEST_TARGET_NAME = PadWatch;

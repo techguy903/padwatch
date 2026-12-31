@@ -113,7 +113,7 @@ Xcode can sign the PadWatch target with the Personal Team from a free Apple ID a
 
 ## App Store review notes
 
-- The product name is Liftoff TV and the bundle id is `com.padwatch.tvos`. The name, bundle id, and icon art do not use SpaceX, Starship, Falcon, NASA, or SpaceX or NASA logos. Guideline 5.2.1: About states that Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA.
+- The product name is Liftoff TV and the bundle id is `com.liftofftv.tvos`. The name, bundle id, and icon art do not use SpaceX, Starship, Falcon, NASA, or SpaceX or NASA logos. Guideline 5.2.1: About states that Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA.
 - Schedule names come from the public Launch Library feed and can contain third-party vehicle names. That text is data, not the app's brand.
 - No `WKWebView`, no YouTube redirect, and no social-post scraping. HLS URLs are configured, discovered as direct `.m3u8` playlists, or resolved from a media key / X broadcast id with a user-supplied token.
 - Launch Library 2, NWS, Open-Meteo, the Starbase beach-and-road page, the FAA TFR list, and SpaceX public launch webcast metadata are free public endpoints. The app does not call a paid API.
