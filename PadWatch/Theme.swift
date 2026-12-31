@@ -22,6 +22,7 @@ enum Theme {
     static let hairline = Color.white.opacity(0.18)
     static let primaryText = Color(hex: 0xF0F0FA)
     static let muted = Color(hex: 0xA1A1AA)
+    static let secondaryText = muted
     static let quiet = Color(hex: 0x71767B)
     /// Kept for player chrome that still reads `Theme.accent`. Home uses monochrome glass.
     static let accent = Color(hex: 0x1D9BF0)
