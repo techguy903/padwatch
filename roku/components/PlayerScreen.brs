@@ -54,8 +54,16 @@ sub onConditions()
     end if
     windLine = "Upper winds —"
     if winds <> invalid then windLine = UpperWindsHeadline(winds)
+    site = data.site
+    if site = invalid then site = StarbaseSite()
     beachLine = "Beach —"
-    if beach <> invalid then beachLine = beach.summaryLine + "  " + beach.roadLine
+    if site.isStarbase = true
+        if beach <> invalid then beachLine = beach.summaryLine + "  " + beach.roadLine
+    else
+        pad = ShortPadName(data.pad)
+        if pad = invalid then pad = site.displayName
+        beachLine = "Pad  " + pad
+    end if
     airLine = "Airspace —"
     vis = VisibilityHeadline(weather)
     if airspace <> invalid
@@ -68,7 +76,13 @@ sub onConditions()
     m.top.findNode("hudBeach").text = beachLine
     m.top.findNode("hudAir").text = airLine
     mini = SurfaceHeadline(weather) + "  ·  " + VisibilityHeadline(weather)
-    if beach <> invalid then mini = mini + "  ·  " + beach.summaryLine
+    if site.isStarbase = true
+        if beach <> invalid then mini = mini + "  ·  " + beach.summaryLine
+    else
+        pad = ShortPadName(data.pad)
+        if pad = invalid then pad = site.shortName
+        mini = mini + "  ·  " + pad
+    end if
     if airspace <> invalid then mini = mini + "  ·  " + airspace.summary
     m.top.findNode("miniHud").text = mini
 end sub

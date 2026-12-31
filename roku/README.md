@@ -24,14 +24,18 @@ The sideloadable ZIP contains `manifest`, `source/`, `components/`, and `images/
 - Stream catalog: `https://padwatch-catalog.alexbeard903.workers.dev/streams.json` (60s cache, 75s refresh)
 - NASA+ events: `https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/nasa-plus.json`
 - Launch Library 2: `https://ll.thespacedevs.com/2.3.0/launches/upcoming/?mode=detailed&limit=25&lsp__id=121` (7-minute cache, 429 backoff)
-- NWS KBRO observations and alerts (`User-Agent: LiftoffTV-Roku/1.0`)
-- Open-Meteo upper winds at 1000 / 850 / 700 / 500 hPa
-- Beach and road: `https://starbase.texas.gov/beach-road-access`
-- FAA TFRs: `https://tfr.faa.gov/tfrapi/getTfrList`
+- NWS observations and alerts for the active launch site (`User-Agent: LiftoffTV-Roku/1.0`)
+- Open-Meteo upper winds at 1000 / 850 / 700 / 500 hPa for the active launch site
+- Beach and road: `https://starbase.texas.gov/beach-road-access` (Starbase only)
+- FAA TFRs: `https://tfr.faa.gov/tfrapi/getTfrList`, filtered to the active launch site
+
+The Home conditions header is **Launch Weather Conditions** and follows the next launch to Starbase, Cape Canaveral, KSC, Vandenberg, or a generic pad. Upcoming cards show local date/time plus a concise mission-purpose subtitle.
 
 Each feed keeps its last good value after a timeout, parse failure, or HTTP 429. The channel does not use X tokens, social posts, YouTube, or web views.
 
-Support and privacy currently read one config constant set to `https://github.com/techguy903/padwatch`. That constant will swap to `https://liftofftv.alexraybeard.com/support` and `/privacy` once those pages are live.
+- Site: `https://liftoff.alexraybeard.com`
+- Support: `https://liftoff.alexraybeard.com/support`
+- Privacy Policy: `https://liftoff.alexraybeard.com/privacy`
 
 ## Build and verify
 
@@ -60,3 +64,5 @@ Developer mode sideloading is for hardware testing. Channel Store submission use
 - Confirm Up opens the stream switcher, Down opens the conditions HUD, and Play/Pause toggles native HLS playback.
 - Confirm a standby Launch Broadcast shows the Watch NASA+ / Back dialog instead of leaving the channel.
 - Confirm beach status reads both `Boca Chica Beach is open.` and the older `currently open` / `currently closed` wording.
+- Confirm a Cape or Vandenberg hero switches Launch Weather Conditions off Starbase beach/road and onto pad/airspace.
+- Confirm About shows the live support QR and `https://liftoff.alexraybeard.com/support`.

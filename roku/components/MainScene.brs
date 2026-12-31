@@ -15,6 +15,7 @@ sub init()
     m.nasaEvents = []
     m.launches = []
     m.hero = invalid
+    m.launchSite = StarbaseSite()
     m.weather = invalid
     m.winds = invalid
     m.beach = invalid
@@ -59,10 +60,7 @@ sub init()
     startTask(m.catalogTask, false)
     startTask(m.launchTask, false)
     startTask(m.nasaTask, false)
-    startTask(m.nwsTask, false)
-    startTask(m.meteoTask, false)
-    startTask(m.beachTask, false)
-    startTask(m.tfrTask, false)
+    startWeatherTasks(false)
     m.top.findNode("countdownTimer").control = "start"
     m.top.findNode("catalogTimer").control = "start"
     m.top.findNode("conditionsTimer").control = "start"
@@ -74,6 +72,17 @@ sub startTask(task as object, force as boolean)
     task.control = "RUN"
 end sub
 
+sub startWeatherTasks(force as boolean)
+    m.nwsTask.site = m.launchSite
+    m.meteoTask.site = m.launchSite
+    m.beachTask.site = m.launchSite
+    m.tfrTask.site = m.launchSite
+    startTask(m.nwsTask, force)
+    startTask(m.meteoTask, force)
+    startTask(m.beachTask, force)
+    startTask(m.tfrTask, force)
+end sub
+
 sub onCatalogTick()
     startTask(m.catalogTask, true)
 end sub
@@ -81,10 +90,7 @@ end sub
 sub onConditionsTick()
     startTask(m.launchTask, false)
     startTask(m.nasaTask, true)
-    startTask(m.nwsTask, true)
-    startTask(m.meteoTask, true)
-    startTask(m.beachTask, true)
-    startTask(m.tfrTask, true)
+    startWeatherTasks(true)
 end sub
 
 sub onCountdownTick()
@@ -119,6 +125,21 @@ sub onLaunchResult()
     if result.launches <> invalid
         m.launches = result.launches
         m.hero = SelectHero(m.launches)
+    end if
+    nextSite = ResolveLaunchSite(m.hero)
+    if nextSite.id <> m.launchSite.id
+        m.launchSite = nextSite
+        m.weather = invalid
+        m.winds = invalid
+        m.beach = invalid
+        m.airspace = invalid
+        m.weatherState = "loading"
+        m.windsState = "loading"
+        m.beachState = "loading"
+        m.airspaceState = "loading"
+        startWeatherTasks(true)
+    else
+        m.launchSite = nextSite
     end if
     publishHome()
     onCountdownTick()
@@ -162,7 +183,12 @@ end sub
 sub onBeachResult()
     result = m.beachTask.result
     if result = invalid then return
-    if result.access <> invalid
+    if result.skipped = true
+        m.beach = invalid
+        m.beachUpdated = invalid
+        m.beachStale = false
+        m.beachState = "fresh"
+    else if result.access <> invalid
         m.beach = result.access
         m.beachUpdated = result.fetchedAt
         m.beachStale = (result.stale = true)
@@ -192,6 +218,7 @@ sub publishHome()
     m.home.homeData = {
         streams: m.streams
         hero: m.hero
+        site: m.launchSite
         upcoming: upcoming
         weather: m.weather
         winds: m.winds
@@ -211,11 +238,15 @@ sub publishHome()
         airspaceState: m.airspaceState
     }
     m.player.streams = m.streams
+    padName = invalid
+    if m.hero <> invalid then padName = m.hero.pad
     m.player.conditions = {
         weather: m.weather
         winds: m.winds
         beach: m.beach
         airspace: m.airspace
+        site: m.launchSite
+        pad: padName
     }
 end sub
 
@@ -247,10 +278,7 @@ sub onHomeAction()
         startTask(m.catalogTask, true)
         startTask(m.launchTask, true)
         startTask(m.nasaTask, true)
-        startTask(m.nwsTask, true)
-        startTask(m.meteoTask, true)
-        startTask(m.beachTask, true)
-        startTask(m.tfrTask, true)
+        startWeatherTasks(true)
     else if action.type = "about"
         m.about.visible = true
         m.about.setFocus(true)

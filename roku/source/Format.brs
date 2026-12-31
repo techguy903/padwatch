@@ -139,6 +139,28 @@ function LocalTimeText(seconds as dynamic) as string
     return month + " " + dt.GetDayOfMonth().ToStr() + "  " + display.ToStr() + ":" + Pad2(minutes) + " " + suffix
 end function
 
+function LocalWhenText(seconds as dynamic) as string
+    if seconds = invalid then return "TBD"
+    dt = CreateObject("roDateTime")
+    dt.FromSeconds(seconds)
+    dt.ToLocalTime()
+    hours = dt.GetHours()
+    minutes = dt.GetMinutes()
+    suffix = "AM"
+    display = hours
+    if hours >= 12 then suffix = "PM"
+    if display = 0
+        display = 12
+    else if display > 12
+        display = display - 12
+    end if
+    weekdays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+    months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+    weekday = weekdays[dt.GetDayOfWeek()]
+    month = months[dt.GetMonth() - 1]
+    return weekday + " " + month + " " + dt.GetDayOfMonth().ToStr() + " · " + display.ToStr() + ":" + Pad2(minutes) + " " + suffix
+end function
+
 function FreshnessText(fetchedAt as dynamic) as string
     if fetchedAt = invalid then return "No cached update"
     return "Last updated " + LocalTimeText(fetchedAt)

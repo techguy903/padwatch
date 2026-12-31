@@ -4,7 +4,9 @@ end sub
 
 sub execute()
     cfg = LiftoffConfig()
-    key = "openmeteo.v1"
+    site = m.top.site
+    if site = invalid then site = StarbaseSite()
+    key = "openmeteo." + site.id
     cached = CacheRead(key)
     if not m.top.force and CacheIsFresh(cached, cfg.conditionsTTL)
         m.top.result = snapshotFromCache(cached, false)
@@ -16,7 +18,7 @@ sub execute()
         return
     end if
 
-    response = HttpGetRetry(cfg.openMeteoURL, JsonHeaders(), cfg.httpTimeoutMs, key)
+    response = HttpGetRetry(OpenMeteoURL(site), JsonHeaders(), cfg.httpTimeoutMs, key)
     if response.ok
         profile = ParseOpenMeteo(response.body)
         if profile <> invalid

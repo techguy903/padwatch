@@ -237,9 +237,13 @@ function ParseLaunchLibrary(body as string) as object
             vehicle = raw.rocket.configuration.name
         end if
         mission = invalid
+        missionDescription = invalid
+        missionType = invalid
         orbit = invalid
         if raw.mission <> invalid
             mission = raw.mission.name
+            missionDescription = raw.mission.description
+            missionType = raw.mission.type
             if raw.mission.orbit <> invalid
                 if raw.mission.orbit.abbrev <> invalid
                     orbit = raw.mission.orbit.abbrev
@@ -250,8 +254,12 @@ function ParseLaunchLibrary(body as string) as object
         end if
         pad = invalid
         location = invalid
+        padLatitude = invalid
+        padLongitude = invalid
         if raw.pad <> invalid
             pad = raw.pad.name
+            padLatitude = FlexibleFloat(raw.pad.latitude)
+            padLongitude = FlexibleFloat(raw.pad.longitude)
             if raw.pad.location <> invalid then location = raw.pad.location.name
         end if
         launch = {
@@ -261,13 +269,18 @@ function ParseLaunchLibrary(body as string) as object
             providerID: providerID
             vehicle: vehicle
             mission: mission
+            missionDescription: missionDescription
+            missionType: missionType
             orbit: orbit
             pad: pad
             location: location
+            padLatitude: padLatitude
+            padLongitude: padLongitude
             net: ParseISOSeconds(raw.net)
             windowStart: ParseISOSeconds(raw.window_start)
             windowEnd: ParseISOSeconds(raw.window_end)
             status: LaunchStatusFrom(raw.status)
+            missionSummary: MissionPurposeSummary(missionDescription, missionType, orbit)
         }
         if IsOrbitalLaunch(launch) then launches.Push(launch)
     end for
@@ -457,8 +470,12 @@ function ParseOpenMeteo(body as string) as object
 end function
 
 function MentionsStarbaseArea(text as string) as boolean
+    return MentionsSiteArea(text, StarbaseSite())
+end function
+
+function MentionsSiteArea(text as string, site as object) as boolean
     lowered = LCase(text)
-    terms = ["starbase", "boca chica", "brownsville", "south padre", "port isabel"]
+    terms = SiteTFRTerms(site)
     for each term in terms
         if Instr(1, lowered, term) > 0 then return true
     end for
@@ -473,7 +490,8 @@ function TFRKind(typeName as dynamic) as string
     return "other"
 end function
 
-function ParseTFRList(body as string) as object
+function ParseTFRList(body as string, site = invalid as object) as object
+    if site = invalid then site = StarbaseSite()
     parsed = ParseJson(body)
     notices = []
     if parsed = invalid then return invalid
@@ -481,7 +499,7 @@ function ParseTFRList(body as string) as object
         for each item in parsed
             description = SafeString(item.description)
             blob = description + " " + SafeString(item.state)
-            if MentionsStarbaseArea(blob)
+            if MentionsSiteArea(blob, site)
                 id = SafeString(item.notam_id)
                 if id = "" then id = SafeString(item.gid)
                 if id = "" then id = description
@@ -514,8 +532,8 @@ function ParseTFRList(body as string) as object
                 if id = "" then id = SafeString(props.gid)
             end if
             blob = description + " " + state + " " + title
-            near = GeometryNearStarbase(feature.geometry)
-            if near or MentionsStarbaseArea(blob)
+            near = GeometryNearSite(feature.geometry, site)
+            if near or MentionsSiteArea(blob, site)
                 if id = "" then id = description
                 if id <> ""
                     notices.Push({
@@ -544,7 +562,7 @@ function ParseTFRList(body as string) as object
     for each notice in unique
         if notice.kind = "spaceOperations" or notice.kind = "hazards" then launchCount = launchCount + 1
     end for
-    summary = "No Starbase-area TFR"
+    summary = "No " + SafeString(site.shortName) + "-area TFR"
     if launchCount = 1
         summary = "1 launch-area TFR"
     else if launchCount > 1
@@ -563,14 +581,19 @@ function ParseTFRList(body as string) as object
 end function
 
 function GeometryNearStarbase(geometry as object) as boolean
+    return GeometryNearSite(geometry, StarbaseSite())
+end function
+
+function GeometryNearSite(geometry as object, site as object) as boolean
     if geometry = invalid or geometry.coordinates = invalid then return false
+    if site = invalid then site = StarbaseSite()
     pairs = FlattenCoordinates(geometry.coordinates)
     for each pair in pairs
         if pair.Count() >= 2
             lon = SafeFloat(pair[0])
             lat = SafeFloat(pair[1])
             if lat <> invalid and lon <> invalid
-                if Abs(lat - 25.997) <= 1.2 and Abs(lon + 97.157) <= 1.2 then return true
+                if Abs(lat - site.latitude) <= 1.2 and Abs(lon - site.longitude) <= 1.2 then return true
             end if
         end if
     end for
@@ -642,7 +665,7 @@ function UpperWindsHeadline(profile as object) as string
     return line
 end function
 
-function WeatherPillText(weather as object, beach as object) as string
+function WeatherPillText(weather as object, beach as object, site = invalid as object) as string
     parts = []
     if weather <> invalid
         tempF = RoundInt(weather.temperatureFahrenheit)
@@ -654,8 +677,13 @@ function WeatherPillText(weather as object, beach as object) as string
             parts.Push(wind)
         end if
     end if
-    if beach <> invalid then parts.Push(beach.roadLine)
-    if parts.Count() = 0 then return "Starbase weather"
+    if site = invalid or site.isStarbase = true
+        if beach <> invalid then parts.Push(beach.roadLine)
+    end if
+    if weather <> invalid and weather.visibilityMiles <> invalid
+        parts.Push(VisibilityHeadline(weather) + " Vis")
+    end if
+    if parts.Count() = 0 then return "Launch weather conditions"
     line = parts[0]
     for i = 1 to parts.Count() - 1
         line = line + " · " + parts[i]
@@ -673,8 +701,9 @@ function BuildUpcomingItems(launches as object, nasaEntries as object, hero as o
         rows.Push({
             sort: dateValue
             id: "launch-" + launch.id
-            eyebrow: UpcomingEyebrow("Launch", launch.net, now)
+            eyebrow: UpcomingEyebrow("Launch", launch.net)
             title: launch.name
+            subtitle: launch.missionSummary
         })
     end for
     if nasaEntries <> invalid
@@ -693,8 +722,9 @@ function BuildUpcomingItems(launches as object, nasaEntries as object, hero as o
                 rows.Push({
                     sort: dateValue
                     id: SafeString(event.id)
-                    eyebrow: UpcomingEyebrow("NASA+", start, now)
+                    eyebrow: UpcomingEyebrow("NASA+", start)
                     title: SafeString(event.title)
+                    subtitle: NASASummary(event)
                 })
             end if
         end for
@@ -724,13 +754,232 @@ function BuildUpcomingItems(launches as object, nasaEntries as object, hero as o
     return items
 end function
 
-function UpcomingEyebrow(provider as string, net as dynamic, now as integer) as string
+function UpcomingEyebrow(provider as string, net as dynamic) as string
     label = UCase(provider)
     if net = invalid then return label + " · TBD"
-    interval = net - now
-    if interval <= 0 then return label + " · TODAY"
-    days = Int(interval / 86400)
-    if days <= 0 then return label + " · TODAY"
-    if days = 1 then return label + " · IN 1 DAY"
-    return label + " · IN " + days.ToStr() + " DAYS"
+    return label + " · " + LocalWhenText(net)
+end function
+
+function FlexibleFloat(value as dynamic) as dynamic
+    if value = invalid then return invalid
+    if type(value) = "roString" or type(value) = "String"
+        text = value.Trim()
+        if text = "" then return invalid
+        return text.ToFloat()
+    end if
+    return SafeFloat(value)
+end function
+
+function NASASummary(event as object) as dynamic
+    if event = invalid then return invalid
+    phrase = MissionPurposeConcise(event.description)
+    if phrase <> invalid then return phrase
+    subtitle = SafeString(event.subtitle).Trim()
+    if subtitle = "" then return invalid
+    if LCase(subtitle) = "nasa+" then return invalid
+    if Instr(1, subtitle, "T") > 0 and Instr(1, subtitle, ":") > 0 then return invalid
+    return MissionPurposeConcise(subtitle)
+end function
+
+function MissionPurposeSummary(description as dynamic, missionType as dynamic, orbit as dynamic) as dynamic
+    phrase = MissionPurposeConcise(description)
+    if phrase <> invalid then return phrase
+    parts = []
+    typeText = SafeString(missionType).Trim()
+    orbitText = SafeString(orbit).Trim()
+    if typeText <> "" then parts.Push(typeText)
+    if orbitText <> "" then parts.Push(orbitText)
+    if parts.Count() = 0 then return invalid
+    if parts.Count() = 1 then return parts[0]
+    return parts[0] + " · " + parts[1]
+end function
+
+function MissionPurposeConcise(raw as dynamic) as dynamic
+    sentence = MissionPurposeFirstSentence(raw)
+    if sentence = invalid then return invalid
+    mapped = MissionPurposeMapped(sentence)
+    if mapped <> invalid then return mapped
+    stripped = MissionPurposeStripFillers(sentence)
+    trimmed = MissionPurposeDropPunctuation(stripped)
+    if trimmed = "" then return invalid
+    return MissionPurposeClip(trimmed, 70)
+end function
+
+function MissionPurposeFirstSentence(raw as dynamic) as dynamic
+    cleaned = MissionPurposeCleanedBody(raw)
+    if cleaned = invalid then return invalid
+    return MissionPurposeSentence(cleaned)
+end function
+
+function MissionPurposeCleanedBody(raw as dynamic) as dynamic
+    text = SafeString(raw)
+    if text.Trim() = "" then return invalid
+    text = text.Replace(Chr(13), Chr(10))
+    lines = text.Tokenize(Chr(10))
+    kept = []
+    started = false
+    for each line in lines
+        trimmed = line.Trim()
+        if not started
+            if trimmed = "" then
+                ' skip leading blanks
+            else if Left(LCase(trimmed), 5) = "note:"
+                ' skip leading Note: lines
+            else
+                started = true
+                kept.Push(trimmed)
+            end if
+        else
+            kept.Push(trimmed)
+        end if
+    end for
+    if kept.Count() = 0 then return invalid
+    collapsed = kept[0]
+    for i = 1 to kept.Count() - 1
+        collapsed = collapsed + " " + kept[i]
+    end for
+    spaceRe = CreateObject("roRegex", "\s+", "")
+    collapsed = spaceRe.ReplaceAll(collapsed, " ").Trim()
+    if collapsed = "" then return invalid
+    return collapsed
+end function
+
+function MissionPurposeSentence(text as string) as string
+    length = Len(text)
+    i = 1
+    while i <= length
+        ch = Mid(text, i, 1)
+        if ch = "." or ch = "!" or ch = "?"
+            if i = length then return Left(text, i).Trim()
+            nextCh = Mid(text, i + 1, 1)
+            if nextCh = " " or nextCh = Chr(9)
+                if not MissionPurposeIsAbbreviation(text, i)
+                    return Left(text, i).Trim()
+                end if
+            end if
+        end if
+        i = i + 1
+    end while
+    return text
+end function
+
+function MissionPurposeIsAbbreviation(text as string, periodIndex as integer) as boolean
+    if periodIndex <= 1 then return false
+    if Mid(text, periodIndex, 1) <> "." then return false
+    start = periodIndex - 1
+    while start >= 1
+        ch = Mid(text, start, 1)
+        if not MissionPurposeIsLetter(ch) then exit while
+        start = start - 1
+    end while
+    token = Mid(text, start + 1, periodIndex - start - 1)
+    if token = "" then return false
+    if Len(token) = 1 then return true
+    known = ["dr", "mr", "mrs", "ms", "prof", "sr", "jr", "st", "vs", "etc", "approx"]
+    lowered = LCase(token)
+    for each item in known
+        if item = lowered then return true
+    end for
+    return false
+end function
+
+function MissionPurposeIsLetter(ch as string) as boolean
+    if ch = "" then return false
+    code = Asc(ch)
+    return (code >= 65 and code <= 90) or (code >= 97 and code <= 122)
+end function
+
+function MissionPurposeMapped(sentence as string) as dynamic
+    haystack = LCase(sentence)
+    if Instr(1, haystack, "starshield") > 0 then return "Space Force Starshield satellites"
+    if Instr(1, haystack, "amazon leo") > 0 or Instr(1, haystack, "project kuiper") > 0 or Instr(1, haystack, "kuiper systems") > 0
+        return "Low Earth Orbit broadband internet satellites"
+    end if
+    if Instr(1, haystack, "starlink") > 0 then return "Starlink broadband satellites"
+    if Instr(1, haystack, "national reconnaissance office") > 0 or Instr(1, haystack, "nrol") > 0
+        return "NRO reconnaissance satellites"
+    end if
+    if Instr(1, haystack, "reconnaissance") > 0 and Instr(1, haystack, "satellite") > 0
+        return "NRO reconnaissance satellites"
+    end if
+    return invalid
+end function
+
+function MissionPurposeStripFillers(sentence as string) as string
+    text = sentence.Trim()
+    prefixes = ["a mission to ", "launch of ", "this mission will ", "this launch will ", "the mission will ", "the launch will "]
+    changed = true
+    while changed
+        changed = false
+        lowered = LCase(text)
+        if Left(lowered, 5) = "note:"
+            dot = Instr(1, text, ".")
+            if dot > 0
+                text = Mid(text, dot + 1).Trim()
+                changed = true
+            end if
+        end if
+        if not changed
+            for each prefix in prefixes
+                if Left(LCase(text), Len(prefix)) = prefix
+                    text = Mid(text, Len(prefix) + 1).Trim()
+                    changed = true
+                    exit for
+                end if
+            end for
+        end if
+    end while
+    return MissionPurposeCapitalize(text)
+end function
+
+function MissionPurposeDropPunctuation(text as string) as string
+    trimmed = text.Trim()
+    while Len(trimmed) > 0
+        last = Right(trimmed, 1)
+        if last = "." or last = "!" or last = "?"
+            trimmed = Left(trimmed, Len(trimmed) - 1).Trim()
+        else
+            exit while
+        end if
+    end while
+    return trimmed
+end function
+
+function MissionPurposeClip(text as string, limit as integer) as string
+    if Len(text) <= limit then return text
+    window = Left(text, limit)
+    clause = MissionPurposeLastBoundary(window)
+    if clause <> invalid then return MissionPurposeDropPunctuation(clause)
+    space = 0
+    i = Len(window)
+    while i >= 1
+        if Mid(window, i, 1) = " "
+            space = i
+            exit while
+        end if
+        i = i - 1
+    end while
+    if space > 0
+        clipped = Left(window, space - 1).Trim()
+        if Len(clipped) >= 24 then return MissionPurposeDropPunctuation(clipped)
+    end if
+    return MissionPurposeDropPunctuation(window)
+end function
+
+function MissionPurposeLastBoundary(window as string) as dynamic
+    i = Len(window)
+    while i >= 1
+        ch = Mid(window, i, 1)
+        if ch = "," or ch = ";" or ch = "-"
+            candidate = Left(window, i - 1).Trim()
+            if Len(candidate) >= 24 then return candidate
+        end if
+        i = i - 1
+    end while
+    return invalid
+end function
+
+function MissionPurposeCapitalize(text as string) as string
+    if text = "" then return text
+    return UCase(Left(text, 1)) + Mid(text, 2)
 end function

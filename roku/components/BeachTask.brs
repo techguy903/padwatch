@@ -4,6 +4,18 @@ end sub
 
 sub execute()
     cfg = LiftoffConfig()
+    site = m.top.site
+    if site = invalid then site = StarbaseSite()
+    if site.isStarbase <> true
+        m.top.result = {
+            ok: true
+            stale: false
+            skipped: true
+            fetchedAt: invalid
+            access: invalid
+        }
+        return
+    end if
     key = "beach.v1"
     cached = CacheRead(key)
     if not m.top.force and CacheIsFresh(cached, cfg.conditionsTTL)

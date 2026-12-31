@@ -7,6 +7,7 @@
     <field id="selectedAction" type="assocarray" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/source/LaunchSite.brs" />
   <script type="text/brightscript" uri="pkg:/source/Cache.brs" />
   <script type="text/brightscript" uri="pkg:/source/Format.brs" />
   <script type="text/brightscript" uri="pkg:/source/Parsers.brs" />
@@ -50,7 +51,7 @@
       </Label>
     </Group>
 
-    <Label id="weatherPill" text="Starbase weather" translation="[790, 52]" width="620" color="0xE4E4E7FF">
+    <Label id="weatherPill" text="Launch weather conditions" translation="[790, 52]" width="620" color="0xE4E4E7FF">
       <Font role="font" uri="font:SmallSystemFont" size="20" />
     </Label>
 
@@ -95,39 +96,45 @@
       </Label>
     </Group>
 
-    <Label id="upcomingHeader" text="Upcoming" translation="[72, 420]" color="0xF0F0FAFF">
+    <Label id="upcomingHeader" text="Upcoming Launches" translation="[72, 420]" color="0xF0F0FAFF">
       <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
     </Label>
 
     <Group id="upcoming0" translation="[72, 468]">
-      <Rectangle id="upcoming0Bg" width="868" height="118" color="0x16181CE6" />
-      <Rectangle id="upcoming0Focus" width="868" height="118" color="0x00000000" />
-      <Label id="upcoming0Eyebrow" text="" translation="[24, 18]" width="820" color="0xA1A1AAFF">
+      <Rectangle id="upcoming0Bg" width="868" height="148" color="0x16181CE6" />
+      <Rectangle id="upcoming0Focus" width="868" height="148" color="0x00000000" />
+      <Label id="upcoming0Eyebrow" text="" translation="[24, 14]" width="820" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
       </Label>
-      <Label id="upcoming0Title" text="No upcoming item" translation="[24, 50]" width="820" color="0xF0F0FAFF">
+      <Label id="upcoming0Title" text="No upcoming item" translation="[24, 44]" width="820" color="0xF0F0FAFF">
         <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+      </Label>
+      <Label id="upcoming0Subtitle" text="" translation="[24, 86]" width="820" color="0xB8B8C2FF">
+        <Font role="font" uri="font:SmallSystemFont" size="20" />
       </Label>
     </Group>
 
     <Group id="upcoming1" translation="[980, 468]">
-      <Rectangle id="upcoming1Bg" width="868" height="118" color="0x16181CE6" />
-      <Rectangle id="upcoming1Focus" width="868" height="118" color="0x00000000" />
-      <Label id="upcoming1Eyebrow" text="" translation="[24, 18]" width="820" color="0xA1A1AAFF">
+      <Rectangle id="upcoming1Bg" width="868" height="148" color="0x16181CE6" />
+      <Rectangle id="upcoming1Focus" width="868" height="148" color="0x00000000" />
+      <Label id="upcoming1Eyebrow" text="" translation="[24, 14]" width="820" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
       </Label>
-      <Label id="upcoming1Title" text="" translation="[24, 50]" width="820" color="0xF0F0FAFF">
+      <Label id="upcoming1Title" text="" translation="[24, 44]" width="820" color="0xF0F0FAFF">
         <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+      </Label>
+      <Label id="upcoming1Subtitle" text="" translation="[24, 86]" width="820" color="0xB8B8C2FF">
+        <Font role="font" uri="font:SmallSystemFont" size="20" />
       </Label>
     </Group>
 
-    <Label id="conditionsHeader" text="Starbase Conditions" translation="[72, 612]" color="0xF0F0FAFF">
+    <Label id="conditionsHeader" text="Launch Weather Conditions · Starbase, TX" translation="[72, 636]" color="0xF0F0FAFF">
       <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
     </Label>
 
-    <Group id="cond0" translation="[72, 660]">
-      <Rectangle id="cond0Bg" width="426" height="340" color="0x16181CE6" />
-      <Rectangle id="cond0Focus" width="426" height="340" color="0x00000000" />
+    <Group id="cond0" translation="[72, 684]">
+      <Rectangle id="cond0Bg" width="426" height="316" color="0x16181CE6" />
+      <Rectangle id="cond0Focus" width="426" height="316" color="0x00000000" />
       <Label id="cond0Title" text="SURFACE" translation="[20, 18]" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
       </Label>
@@ -143,14 +150,14 @@
       <Label id="cond0Line3" text="" translation="[20, 168]" width="386" color="0xFBBF24FF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
       </Label>
-      <Label id="cond0Fresh" text="" translation="[20, 292]" width="386" color="0x71767BFF">
+      <Label id="cond0Fresh" text="" translation="[20, 268]" width="386" color="0x71767BFF">
         <Font role="font" uri="font:SmallestSystemFont" size="16" />
       </Label>
     </Group>
 
-    <Group id="cond1" translation="[522, 660]">
-      <Rectangle id="cond1Bg" width="426" height="340" color="0x16181CE6" />
-      <Rectangle id="cond1Focus" width="426" height="340" color="0x00000000" />
+    <Group id="cond1" translation="[522, 684]">
+      <Rectangle id="cond1Bg" width="426" height="316" color="0x16181CE6" />
+      <Rectangle id="cond1Focus" width="426" height="316" color="0x00000000" />
       <Label id="cond1Title" text="UPPER WINDS" translation="[20, 18]" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
       </Label>
@@ -163,14 +170,14 @@
       <Label id="cond1Line2" text="Knots" translation="[20, 200]" width="386" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallSystemFont" size="20" />
       </Label>
-      <Label id="cond1Fresh" text="" translation="[20, 292]" width="386" color="0x71767BFF">
+      <Label id="cond1Fresh" text="" translation="[20, 268]" width="386" color="0x71767BFF">
         <Font role="font" uri="font:SmallestSystemFont" size="16" />
       </Label>
     </Group>
 
-    <Group id="cond2" translation="[972, 660]">
-      <Rectangle id="cond2Bg" width="426" height="340" color="0x16181CE6" />
-      <Rectangle id="cond2Focus" width="426" height="340" color="0x00000000" />
+    <Group id="cond2" translation="[972, 684]">
+      <Rectangle id="cond2Bg" width="426" height="316" color="0x16181CE6" />
+      <Rectangle id="cond2Focus" width="426" height="316" color="0x00000000" />
       <Label id="cond2Title" text="BEACH &amp; ROAD" translation="[20, 18]" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
       </Label>
@@ -183,14 +190,14 @@
       <Label id="cond2Line2" text="" translation="[20, 136]" width="386" wrap="true" maxLines="3" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallSystemFont" size="20" />
       </Label>
-      <Label id="cond2Fresh" text="" translation="[20, 292]" width="386" color="0x71767BFF">
+      <Label id="cond2Fresh" text="" translation="[20, 268]" width="386" color="0x71767BFF">
         <Font role="font" uri="font:SmallestSystemFont" size="16" />
       </Label>
     </Group>
 
-    <Group id="cond3" translation="[1422, 660]">
-      <Rectangle id="cond3Bg" width="426" height="340" color="0x16181CE6" />
-      <Rectangle id="cond3Focus" width="426" height="340" color="0x00000000" />
+    <Group id="cond3" translation="[1422, 684]">
+      <Rectangle id="cond3Bg" width="426" height="316" color="0x16181CE6" />
+      <Rectangle id="cond3Focus" width="426" height="316" color="0x00000000" />
       <Label id="cond3Title" text="VISIBILITY &amp; AIRSPACE" translation="[20, 18]" width="386" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
       </Label>
@@ -203,7 +210,7 @@
       <Label id="cond3Line2" text="" translation="[20, 136]" width="386" wrap="true" maxLines="3" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallSystemFont" size="20" />
       </Label>
-      <Label id="cond3Fresh" text="" translation="[20, 292]" width="386" color="0x71767BFF">
+      <Label id="cond3Fresh" text="" translation="[20, 268]" width="386" color="0x71767BFF">
         <Font role="font" uri="font:SmallestSystemFont" size="16" />
       </Label>
     </Group>

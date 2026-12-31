@@ -4,7 +4,9 @@ end sub
 
 sub execute()
     cfg = LiftoffConfig()
-    key = "tfr.v1"
+    site = m.top.site
+    if site = invalid then site = StarbaseSite()
+    key = "tfr." + site.id
     cached = CacheRead(key)
     if not m.top.force and CacheIsFresh(cached, cfg.conditionsTTL)
         m.top.result = snapshotFromCache(cached, false)
@@ -13,7 +15,7 @@ sub execute()
 
     response = HttpGetRetry(cfg.tfrURL, JsonHeaders(), cfg.httpTimeoutMs, key)
     if response.ok
-        status = ParseTFRList(response.body)
+        status = ParseTFRList(response.body, site)
         if status <> invalid
             CacheWrite(key, status)
             stored = CacheRead(key)

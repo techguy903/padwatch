@@ -166,7 +166,11 @@ def test_manifest_and_branding() -> None:
     if "SpaceX" in home or "Starship" in home or "Falcon" in home:
         fail("Home UI brand/labels include a restricted trademark")
     if 'id="upcomingHeader"' not in home or 'id="conditionsHeader"' not in home:
-        fail("Home is missing Upcoming or Starbase Conditions headers")
+        fail("Home is missing Upcoming or Launch Weather Conditions headers")
+    if 'text="Upcoming Launches"' not in home:
+        fail("Upcoming header copy is out of date")
+    if "Launch Weather Conditions" not in home:
+        fail("Conditions header is missing Launch Weather Conditions copy")
     upcoming_font = re.search(r'id="upcomingHeader".*?</Label>', home, flags=re.S)
     conditions_font = re.search(r'id="conditionsHeader".*?</Label>', home, flags=re.S)
     if not upcoming_font or not conditions_font:
@@ -174,13 +178,22 @@ def test_manifest_and_branding() -> None:
     if 'uri="font:MediumBoldSystemFont" size="28"' not in upcoming_font.group(0):
         fail("Upcoming header font does not match the required bold 28pt style")
     if 'uri="font:MediumBoldSystemFont" size="28"' not in conditions_font.group(0):
-        fail("Starbase Conditions header font does not match the required bold 28pt style")
+        fail("Launch Weather Conditions header font does not match the required bold 28pt style")
 
     config = (ROOT / "source" / "Config.brs").read_text()
-    if "https://github.com/techguy903/padwatch" not in config:
-        fail("Support/privacy config constant is missing")
-    if "liftofftv.alexraybeard.com/support" not in config:
-        fail("Config is missing the future support URL comment")
+    for url in (
+        "https://liftoff.alexraybeard.com",
+        "https://liftoff.alexraybeard.com/support",
+        "https://liftoff.alexraybeard.com/privacy",
+    ):
+        if url not in config:
+            fail(f"Config is missing live URL {url}")
+    about = (ROOT / "components" / "AboutOverlay.brs").read_text()
+    if "liftoff.alexraybeard.com/support" not in about or "launch weather conditions" not in about:
+        fail("About screen is missing live support URL or Launch Weather Conditions copy")
+    readme = (ROOT / "README.md").read_text()
+    if "https://liftoff.alexraybeard.com/privacy" not in readme:
+        fail("README is missing the live privacy URL")
 
 
 def test_graphics() -> None:
@@ -190,6 +203,7 @@ def test_graphics() -> None:
         ROOT / "images" / "splash_screen_hd.png": (1280, 720),
         ROOT / "images" / "splash_screen_fhd.png": (1920, 1080),
         ROOT / "images" / "brand-mark.png": (256, 256),
+        ROOT / "images" / "support-qr.png": (192, 192),
         ROOT / "images" / "pad2-midnight-fhd.jpg": (1920, 1080),
         ROOT / "store-assets" / "channel-poster-540x405.png": (540, 405),
     }
@@ -238,6 +252,74 @@ def test_zip_structure() -> None:
             fail("ZIP entries must sit at the archive root")
 
 
+def mission_purpose_concise(raw: str | None) -> str | None:
+    if not raw or not raw.strip():
+        return None
+    text = raw.replace("\r\n", "\n").replace("\r", "\n")
+    lines = text.split("\n")
+    while lines:
+        trimmed = lines[0].strip()
+        if not trimmed or trimmed.lower().startswith("note:"):
+            lines.pop(0)
+            continue
+        break
+    cleaned = re.sub(r"\s+", " ", " ".join(line.strip() for line in lines)).strip()
+    if not cleaned:
+        return None
+    sentence = cleaned
+    for index, char in enumerate(cleaned):
+        if char in ".!?":
+            if index == len(cleaned) - 1 or cleaned[index + 1].isspace():
+                sentence = cleaned[: index + 1].strip()
+                break
+    haystack = sentence.lower()
+    if "starshield" in haystack:
+        return "Space Force Starshield satellites"
+    if "starlink" in haystack:
+        return "Starlink broadband satellites"
+    stripped = sentence.strip()
+    for prefix in ("a mission to ", "launch of ", "this mission will ", "this launch will ", "the mission will ", "the launch will "):
+        if stripped.lower().startswith(prefix):
+            stripped = stripped[len(prefix) :].strip()
+            break
+    stripped = stripped.rstrip(".!?").strip()
+    if stripped:
+        stripped = stripped[0].upper() + stripped[1:]
+    return stripped or None
+
+
+def resolve_site(pad: str, location: str) -> str:
+    blob = f"{pad} {location}".lower()
+    if "starbase" in blob or "boca chica" in blob:
+        return "starbase"
+    if "kennedy" in blob or "ksc" in blob or "lc-39" in blob or "39a" in blob:
+        return "kennedy"
+    if "cape canaveral" in blob or "slc-40" in blob:
+        return "cape-canaveral"
+    if "vandenberg" in blob or "slc-4" in blob:
+        return "vandenberg"
+    return "starbase"
+
+
+def test_main_parity_parsers() -> None:
+    if mission_purpose_concise("A batch of Starlink satellites for global internet coverage.") != "Starlink broadband satellites":
+        fail("Starlink mission purpose did not distill")
+    if mission_purpose_concise("Note: USSF designation TBD.\n\nA classified mission with Starshield satellites.") != "Space Force Starshield satellites":
+        fail("Starshield mission purpose did not distill")
+    if resolve_site("SLC-40", "Cape Canaveral, FL") != "cape-canaveral":
+        fail("Cape Canaveral site resolution failed")
+    if resolve_site("LC-39A", "Kennedy Space Center, FL") != "kennedy":
+        fail("Kennedy site resolution failed")
+    if resolve_site("Orbital Launch Pad", "Starbase, TX") != "starbase":
+        fail("Starbase site resolution failed")
+    source = (ROOT / "source" / "Parsers.brs").read_text()
+    if "Starlink broadband satellites" not in source or "missionSummary" not in source:
+        fail("BrightScript is missing mission purpose parsing")
+    site_source = (ROOT / "source" / "LaunchSite.brs").read_text()
+    if "cape-canaveral" not in site_source or "vandenberg" not in site_source:
+        fail("BrightScript is missing launch-site presets")
+
+
 def test_no_secrets_or_workflows() -> None:
     workflows = REPO / ".github" / "workflows"
     if workflows.exists():
@@ -256,6 +338,7 @@ def main() -> int:
     tests = [
         test_beach_parser,
         test_hls_filter,
+        test_main_parity_parsers,
         test_manifest_and_branding,
         test_graphics,
         test_xml_well_formed,

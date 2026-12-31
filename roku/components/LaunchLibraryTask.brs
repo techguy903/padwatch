@@ -4,7 +4,7 @@ end sub
 
 sub execute()
     cfg = LiftoffConfig()
-    key = "ll2.v1"
+    key = "ll2.v2"
     cached = CacheRead(key)
     if not m.top.force and CacheIsFresh(cached, cfg.launchTTL)
         m.top.result = snapshotFromCache(cached, false)

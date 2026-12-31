@@ -16,7 +16,10 @@ sub onHomeData()
 
     weather = data.weather
     beach = data.beach
-    m.top.findNode("weatherPill").text = WeatherPillText(weather, beach)
+    site = data.site
+    if site = invalid then site = StarbaseSite()
+    m.top.findNode("weatherPill").text = WeatherPillText(weather, beach, site)
+    m.top.findNode("conditionsHeader").text = ConditionsHeading(site)
 
     hero = data.hero
     if hero = invalid
@@ -80,11 +83,13 @@ sub applyUpcoming(index as integer, upcoming as object)
         else
             m.top.findNode(prefix + "Title").text = ""
         end if
+        m.top.findNode(prefix + "Subtitle").text = ""
         return
     end if
     item = upcoming[index]
     m.top.findNode(prefix + "Eyebrow").text = SafeString(item.eyebrow)
     m.top.findNode(prefix + "Title").text = SafeString(item.title)
+    m.top.findNode(prefix + "Subtitle").text = SafeString(item.subtitle)
 end sub
 
 sub applySurface(data as object)
@@ -119,31 +124,67 @@ sub applyWinds(data as object)
 end sub
 
 sub applyBeach(data as object)
+    site = data.site
+    if site = invalid then site = StarbaseSite()
     beach = data.beach
-    if beach = invalid
-        m.top.findNode("cond2Value").text = fallbackText(data.beachState)
+    airspace = data.airspace
+    if site.isStarbase = true
+        m.top.findNode("cond2Title").text = "BEACH & ROAD"
+        if beach = invalid
+            m.top.findNode("cond2Value").text = fallbackText(data.beachState)
+            m.top.findNode("cond2Line1").text = ""
+            m.top.findNode("cond2Line2").text = ""
+        else
+            m.top.findNode("cond2Value").text = beach.summaryLine
+            m.top.findNode("cond2Line1").text = beach.roadLine
+            detail = SafeString(beach.headline)
+            if beach.windows <> invalid and beach.windows.Count() > 0
+                detail = beach.windows[0]
+            end if
+            m.top.findNode("cond2Line2").text = detail
+        end if
+        m.top.findNode("cond2Fresh").text = freshnessLine(data.beachUpdated, data.beachStale)
+        return
+    end if
+
+    m.top.findNode("cond2Title").text = "AIRSPACE & PAD"
+    pad = invalid
+    if data.hero <> invalid then pad = ShortPadName(data.hero.pad)
+    if pad <> invalid
+        m.top.findNode("cond2Value").text = pad
+    else if airspace <> invalid
+        m.top.findNode("cond2Value").text = airspace.summary
+    else
+        m.top.findNode("cond2Value").text = fallbackText(data.airspaceState)
+    end if
+    if airspace = invalid
         m.top.findNode("cond2Line1").text = ""
         m.top.findNode("cond2Line2").text = ""
     else
-        m.top.findNode("cond2Value").text = beach.summaryLine
-        m.top.findNode("cond2Line1").text = beach.roadLine
-        detail = SafeString(beach.headline)
-        if beach.windows <> invalid and beach.windows.Count() > 0
-            detail = beach.windows[0]
+        m.top.findNode("cond2Line1").text = airspace.summary
+        detail = ""
+        if airspace.notices <> invalid and airspace.notices.Count() > 0
+            detail = SafeString(airspace.notices[0].detail)
         end if
         m.top.findNode("cond2Line2").text = detail
     end if
-    m.top.findNode("cond2Fresh").text = freshnessLine(data.beachUpdated, data.beachStale)
+    m.top.findNode("cond2Fresh").text = freshnessLine(data.airspaceUpdated, data.airspaceStale)
 end sub
 
 sub applyAirspace(data as object)
     weather = data.weather
     airspace = data.airspace
     m.top.findNode("cond3Value").text = VisibilityHeadline(weather)
+    station = "NWS"
+    if data.site <> invalid and SafeString(data.site.nwsStationID) <> ""
+        station = "NWS " + data.site.nwsStationID
+    else if weather <> invalid and SafeString(weather.stationID) <> ""
+        station = "NWS " + weather.stationID
+    end if
     if weather = invalid
-        m.top.findNode("cond3Line1").text = "NWS KBRO"
+        m.top.findNode("cond3Line1").text = station
     else if weather.visibilityMiles = invalid
-        m.top.findNode("cond3Line1").text = "NWS KBRO"
+        m.top.findNode("cond3Line1").text = station
     else if weather.visibilityMiles >= 10
         m.top.findNode("cond3Line1").text = "Clear view"
     else if weather.visibilityMiles >= 6
