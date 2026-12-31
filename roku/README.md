@@ -2,7 +2,7 @@
 
 Native BrightScript + SceneGraph channel for Liftoff TV. Target hardware is Roku Streaming Stick Plus (model 3830R) on Roku OS 16.0 with `ui_resolutions=fhd`.
 
-Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Stream pills use the neutral labels **Launch Broadcast** and **NASA+**. Playback stays inside the channel on the native `Video` node and accepts only direct `https` `.m3u8` URLs.
+Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Stream pills use **SpaceX** and **NASA+**, matching the Apple TV Home switcher. The channel brand remains Liftoff TV. Playback stays inside the channel on the native `Video` node and accepts only direct `https` `.m3u8` URLs.
 
 ## Layout
 
@@ -29,7 +29,7 @@ The sideloadable ZIP contains `manifest`, `source/`, `components/`, and `images/
 - Beach and road: `https://starbase.texas.gov/beach-road-access` (Starbase only)
 - FAA TFRs: `https://tfr.faa.gov/tfrapi/getTfrList`, filtered to the active launch site
 
-The Home conditions header is **Launch Weather Conditions** and follows the next launch to Starbase, Cape Canaveral, KSC, Vandenberg, or a generic pad. Upcoming cards show a full local weekday, month, time, and timezone plus a concise mission-purpose subtitle. NWS walks up to five nearby stations, recovers METAR temperature from `rawMessage`, and falls back to Open-Meteo current conditions. Focusing Launch Broadcast or NASA+ opens a now-playing popover.
+The Home conditions header is **Launch Weather Conditions** and follows the next launch to Starbase, Cape Canaveral, KSC, Vandenberg, or a generic pad. Upcoming cards show a full local weekday, month, time, and timezone plus a concise mission-purpose subtitle. NWS walks up to five nearby stations, recovers METAR temperature from `rawMessage`, and falls back to Open-Meteo current conditions. Focusing SpaceX or NASA+ opens a now-playing popover.
 
 Each feed keeps its last good value after a timeout, parse failure, or HTTP 429. The channel does not use X tokens, social posts, YouTube, or web views.
 
@@ -62,7 +62,8 @@ Developer mode sideloading is for hardware testing. Channel Store submission use
 - Confirm D-pad focus moves across the top bar, Watch Live, Upcoming cards, condition tiles, About, and Refresh with no trap.
 - Confirm Back from the player restores the Home control that opened it.
 - Confirm Up opens the stream switcher, Down opens the conditions HUD, and Play/Pause toggles native HLS playback.
-- Confirm a standby Launch Broadcast shows the Watch NASA+ / Back dialog instead of leaving the channel.
+- Confirm a standby SpaceX pill shows the Watch NASA+ / Back dialog instead of leaving the channel.
+- Confirm Right from NASA+ reaches Refresh, then About, and that the now-playing popover draws above the Next Launch card.
 - Confirm beach status reads both `Boca Chica Beach is open.` and the older `currently open` / `currently closed` wording.
 - Confirm a Cape or Vandenberg hero switches Launch Weather Conditions off Starbase beach/road and onto pad/airspace.
 - Confirm About shows the live support QR and `https://liftoff.alexraybeard.com/support`.

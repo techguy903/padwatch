@@ -927,7 +927,7 @@ end function
 function LaunchBroadcastPreview(stream as object, launch as object) as object
     isLive = stream <> invalid and stream.badge = "LIVE"
     if isLive
-        title = "Live Launch Broadcast"
+        title = "Live SpaceX"
         if stream <> invalid and SafeString(stream.subtitle).Trim() <> ""
             title = stream.subtitle.Trim()
         else if launch <> invalid and SafeString(launch.name).Trim() <> ""

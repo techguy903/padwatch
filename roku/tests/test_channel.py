@@ -161,19 +161,21 @@ def test_manifest_and_branding() -> None:
             fail(f"manifest {key}={manifest.get(key)!r}, expected {value!r}")
 
     home = (ROOT / "components" / "HomeScreen.xml").read_text()
-    if 'text="Launch Broadcast"' not in home or 'text="NASA+"' not in home:
-        fail("Home stream pills are missing neutral labels")
-    if "SpaceX" in home or "Starship" in home or "Falcon" in home:
+    if 'text="SpaceX"' not in home or 'text="NASA+"' not in home:
+        fail("Home stream pills are missing SpaceX / NASA+ labels")
+    if "Starship" in home or "Falcon" in home:
         fail("Home UI brand/labels include a restricted trademark")
+    if 'title=Liftoff TV' not in (ROOT / "manifest").read_text():
+        fail("Channel brand must remain Liftoff TV")
     if 'id="upcomingHeader"' not in home or 'id="conditionsHeader"' not in home:
         fail("Home is missing Upcoming or Launch Weather Conditions headers")
     if 'text="Upcoming Launches"' not in home:
         fail("Upcoming header copy is out of date")
     if "Launch Weather Conditions" not in home:
         fail("Conditions header is missing Launch Weather Conditions copy")
-    if 'id="launchPillTitle"' not in home or 'width="196"' not in home:
-        fail("Launch Broadcast pill title is missing a reserved width")
-    if 'id="nasaPillTitle"' not in home or 'width="72"' not in home:
+    if 'id="launchPillTitle"' not in home or 'text="SpaceX"' not in home:
+        fail("SpaceX pill title is missing")
+    if 'id="nasaPillTitle"' not in home or 'width="70"' not in home:
         fail("NASA+ pill title is missing a reserved width")
     if "0x0B1220D6" not in home:
         fail("Home cards are missing the dark translucent glass fill")
@@ -445,13 +447,13 @@ def test_pr36_38_parity() -> None:
         "ApplyOpenMeteoBackstop",
         "NASAPlusPreferredVideoID",
         "Now playing:",
-        "Live Launch Broadcast",
+        "Live SpaceX",
         "No TFR",
     ):
         if needle not in parsers:
             fail(f"BrightScript is missing {needle}")
-    if "SpaceX" in (ROOT / "components" / "HomeScreen.xml").read_text():
-        fail("Home UI still uses SpaceX as a brand label")
+    if 'id="launchPillTitle" text="SpaceX"' not in (ROOT / "components" / "HomeScreen.xml").read_text():
+        fail("Home SpaceX pill label is missing")
     format_src = (ROOT / "source" / "Format.brs").read_text()
     if "Friday" not in format_src or "January" not in format_src or "LocalTZAbbrev" not in format_src:
         fail("Upcoming localWhen is missing full weekday/month/TZ formatting")
@@ -466,6 +468,79 @@ def test_pr36_38_parity() -> None:
     meteo = (ROOT / "source" / "LaunchSite.brs").read_text()
     if "temperature_2m" not in meteo or "visibility" not in meteo:
         fail("Open-Meteo URL is missing current temperature/visibility")
+
+
+def _xml_int_attr(block: str, name: str) -> int | None:
+    match = re.search(rf'{name}="(\d+)"', block)
+    return int(match.group(1)) if match else None
+
+
+def test_top_bar_layout_and_popover_z_order() -> None:
+    home = (ROOT / "components" / "HomeScreen.xml").read_text()
+    items = {
+        "brandLabel": (136, 150),
+        "launchPill": (300, 215),
+        "nasaPill": (531, 190),
+        "weatherPill": (760, 780),
+        "refreshBtn": (1568, 128),
+        "aboutBtn": (1712, 128),
+    }
+    spans = []
+    for item_id, (expected_x, expected_w) in items.items():
+        block = re.search(rf'id="{item_id}"[^>]*>', home)
+        if not block:
+            fail(f"missing top-bar item {item_id}")
+        tag = block.group(0)
+        translation = re.search(r'translation="\[(\d+),\s*(\d+)\]"', tag)
+        width = _xml_int_attr(tag, "width")
+        x = int(translation.group(1)) if translation else None
+        if item_id.endswith("Pill") and item_id != "weatherPill":
+            group = re.search(rf'<Group id="{item_id}" translation="\[(\d+),\s*(\d+)\]">(.*?)</Group>', home, flags=re.S)
+            if not group:
+                fail(f"could not read {item_id} group")
+            x = int(group.group(1))
+            bg = re.search(r'id="' + item_id + r'Bg"[^>]*width="(\d+)"', group.group(3))
+            width = int(bg.group(1)) if bg else None
+        if item_id in {"refreshBtn", "aboutBtn"}:
+            group = re.search(rf'<Group id="{item_id}" translation="\[(\d+),\s*(\d+)\]">(.*?)</Group>', home, flags=re.S)
+            if not group:
+                fail(f"could not read {item_id} group")
+            x = int(group.group(1))
+            bg = re.search(r'id="' + item_id.replace("Btn", "") + r'Bg"[^>]*width="(\d+)"', group.group(3))
+            if item_id == "refreshBtn":
+                bg = re.search(r'id="refreshBg"[^>]*width="(\d+)"', group.group(3))
+            else:
+                bg = re.search(r'id="aboutBg"[^>]*width="(\d+)"', group.group(3))
+            width = int(bg.group(1)) if bg else None
+        if x != expected_x or width != expected_w:
+            fail(f"{item_id} layout is x={x} width={width}, expected {expected_x}/{expected_w}")
+        spans.append((item_id, x, x + width))
+
+    for left, right in zip(spans, spans[1:]):
+        if left[2] >= right[1]:
+            fail(f"{left[0]} overlaps {right[0]}: {left[2]} >= {right[1]}")
+        if right[1] - left[2] < 12:
+            fail(f"{left[0]} and {right[0]} need at least 12px gap")
+
+    children = re.findall(r'^    <(?:Group|Rectangle|Label|Poster) id="([^"]+)"', home, flags=re.M)
+    if not children or children[-1] != "streamPopover":
+        fail(f"streamPopover must be the last HomeScreen child, found {children[-1] if children else 'none'}")
+    popover = re.search(r'<Group id="streamPopover".*?</Group>', home, flags=re.S)
+    if not popover or 'color="0x0B1220FF"' not in popover.group(0) or 'opacity="1.0"' not in popover.group(0):
+        fail("popover background must be opaque #0B1220")
+
+    focus = (ROOT / "components" / "HomeScreen.brs").read_text()
+    if '["launchPill", "nasaPill", "refreshBtn", "aboutBtn"]' not in focus:
+        fail("top-bar focus row must include Refresh and About")
+    if 'setFocusId("watchLive")' not in focus:
+        fail("Down from Refresh/About must move to Watch Live")
+    if "heroBorder" not in focus:
+        fail("Watch Live focus must highlight the Next Launch card")
+    if 'action = { type: "refresh"' not in focus or 'action = { type: "about"' not in focus:
+        fail("OK on Refresh/About must trigger refresh and About actions")
+    scene = (ROOT / "components" / "MainScene.brs").read_text()
+    if 'callFunc("handleRemoteKey"' not in scene:
+        fail("MainScene must forward Home D-pad keys so Refresh and About stay reachable")
 
 
 def test_no_secrets_or_workflows() -> None:
@@ -488,6 +563,7 @@ def main() -> int:
         test_hls_filter,
         test_main_parity_parsers,
         test_pr36_38_parity,
+        test_top_bar_layout_and_popover_z_order,
         test_manifest_and_branding,
         test_graphics,
         test_xml_well_formed,

@@ -232,8 +232,13 @@ function JoinParts(parts as object, sep as string) as string
     return line
 end function
 
+function handleRemoteKey(key as string) as boolean
+    return onKeyEvent(key, true)
+end function
+
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+    if not m.top.hasFocus() then m.top.setFocus(true)
     if key = "left"
         moveFocus(-1, 0)
         return true
@@ -244,7 +249,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
         moveFocus(0, -1)
         return true
     else if key = "down"
-        moveFocus(0, 1)
+        current = m.focusIds[m.focusIndex]
+        if current = "refreshBtn" or current = "aboutBtn"
+            setFocusId("watchLive")
+        else
+            moveFocus(0, 1)
+        end if
         return true
     else if key = "OK"
         activateFocused()
@@ -332,16 +342,63 @@ sub applyFocus()
         cond2: "cond2Focus"
         cond3: "cond3Focus"
     }
+    borders = {
+        launchPill: "launchPillBorder"
+        nasaPill: "nasaPillBorder"
+        refreshBtn: "refreshBorder"
+        aboutBtn: "aboutBorder"
+        watchLive: "watchLiveBorder"
+        upcoming0: "upcoming0Border"
+        upcoming1: "upcoming1Border"
+        cond0: "cond0Border"
+        cond1: "cond1Border"
+        cond2: "cond2Border"
+        cond3: "cond3Border"
+    }
     for each id in rings
         node = m.top.findNode(rings[id])
         if node <> invalid
             if id = current
-                node.color = "0x38BDF866"
+                node.color = "0x38BDF899"
             else
                 node.color = "0x00000000"
             end if
         end if
+        border = m.top.findNode(borders[id])
+        if border <> invalid
+            if id = current
+                border.color = "0x38BDF8FF"
+            else
+                border.color = "0xFFFFFF2E"
+            end if
+        end if
     end for
+
+    refreshBg = m.top.findNode("refreshBg")
+    aboutBg = m.top.findNode("aboutBg")
+    if refreshBg <> invalid
+        if current = "refreshBtn"
+            refreshBg.color = "0x12304AFF"
+        else
+            refreshBg.color = "0x0A0F1AD6"
+        end if
+    end if
+    if aboutBg <> invalid
+        if current = "aboutBtn"
+            aboutBg.color = "0x12304AFF"
+        else
+            aboutBg.color = "0x0A0F1AD6"
+        end if
+    end if
+
+    heroBorder = m.top.findNode("heroBorder")
+    watchBorder = m.top.findNode("watchLiveBorder")
+    if current = "watchLive"
+        if heroBorder <> invalid then heroBorder.color = "0x38BDF8FF"
+        if watchBorder <> invalid then watchBorder.color = "0x38BDF8FF"
+    else
+        if heroBorder <> invalid then heroBorder.color = "0xFFFFFF2E"
+    end if
 end sub
 
 sub updatePopovers(data as object)
@@ -356,11 +413,11 @@ sub updatePopovers(data as object)
     if current = "launchPill"
         stream = FindStream(data.streams, LiftoffConfig().launchBroadcastID)
         preview = LaunchBroadcastPreview(stream, data.hero)
-        popover.translation = [320, 100]
+        popover.translation = [300, 100]
     else
         stream = FindStream(data.streams, LiftoffConfig().nasaPlusID)
         preview = NASAPlusPreview(stream, data.nasaEvents, data.nasaNowPlayingTitle)
-        popover.translation = [672, 100]
+        popover.translation = [531, 100]
     end if
     m.top.findNode("popoverHeadline").text = preview.headline
     m.top.findNode("popoverDetail").text = SafeString(preview.detail)

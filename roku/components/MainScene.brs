@@ -399,5 +399,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
         ' Let the Roku OS leave the channel from Home.
         return false
     end if
+    if m.home.visible
+        if not m.home.hasFocus() then m.home.setFocus(true)
+        return m.home.callFunc("handleRemoteKey", key)
+    end if
     return false
 end function

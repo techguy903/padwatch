@@ -16,64 +16,50 @@
   <children>
     <Poster id="backdrop" uri="pkg:/images/pad2-midnight-fhd.jpg" width="1920" height="1080" loadDisplayMode="scaleToFill" />
     <Rectangle id="scrim" width="1920" height="1080" color="0x00000099" />
-    <Rectangle id="bottomScrim" translation="[0, 620]" width="1920" height="460" color="0x000000B3" />
+    <Rectangle id="bottomScrim" translation="[0, 700]" width="1920" height="380" color="0x000000B3" />
 
     <Poster id="brandMark" uri="pkg:/images/brand-mark.png" translation="[72, 40]" width="52" height="52" loadDisplayMode="scaleToFit" />
-    <Label id="brandLabel" text="Liftoff TV" translation="[136, 48]" color="0xF0F0FAFF">
+    <Label id="brandLabel" text="Liftoff TV" translation="[136, 48]" width="150" color="0xF0F0FAFF">
       <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
     </Label>
 
-    <!-- Top bar: 320+340=660, gap 12, NASA 672+200=872, weather 888+660=1548, Refresh 1568, About 1712 -->
-    <Group id="launchPill" translation="[320, 42]">
-      <Rectangle id="launchPillBorder" translation="[-1, -1]" width="342" height="50" color="0xFFFFFF2E" />
-      <Rectangle id="launchPillBg" width="340" height="48" color="0x0A0F1AD6" />
-      <Rectangle id="launchPillFocus" width="340" height="48" color="0x00000000" />
-      <Label id="launchPillDot" text="●" translation="[16, 8]" width="20" color="0xEF4444FF">
+    <!-- Top bar math: SpaceX 300+215=515, NASA 531+190=721, weather 760+780=1540, Refresh 1568+128=1696, About 1712+128=1840 -->
+    <Group id="launchPill" translation="[300, 42]">
+      <Rectangle id="launchPillBorder" translation="[-2, -2]" width="219" height="52" color="0xFFFFFF2E" />
+      <Rectangle id="launchPillBg" width="215" height="48" color="0x0A0F1AD6" />
+      <Rectangle id="launchPillFocus" width="215" height="48" color="0x00000000" />
+      <Label id="launchPillDot" text="●" translation="[14, 8]" width="20" color="0xEF4444FF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
       </Label>
-      <Label id="launchPillTitle" text="Launch Broadcast" translation="[40, 10]" width="196" color="0xF0F0FAFF">
+      <Label id="launchPillTitle" text="SpaceX" translation="[38, 10]" width="78" color="0xF0F0FAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
       </Label>
-      <Label id="launchPillBadge" text="STANDBY" translation="[248, 14]" width="80" horizAlign="right" color="0xA1A1AAFF">
+      <Label id="launchPillBadge" text="STANDBY" translation="[120, 14]" width="82" horizAlign="right" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallestBoldSystemFont" size="14" />
       </Label>
     </Group>
 
-    <Group id="nasaPill" translation="[672, 42]">
-      <Rectangle id="nasaPillBorder" translation="[-1, -1]" width="202" height="50" color="0xFFFFFF2E" />
-      <Rectangle id="nasaPillBg" width="200" height="48" color="0x0A0F1AD6" />
-      <Rectangle id="nasaPillFocus" width="200" height="48" color="0x00000000" />
-      <Label id="nasaPillDot" text="●" translation="[16, 8]" width="20" color="0x22C55EFF">
+    <Group id="nasaPill" translation="[531, 42]">
+      <Rectangle id="nasaPillBorder" translation="[-2, -2]" width="194" height="52" color="0xFFFFFF2E" />
+      <Rectangle id="nasaPillBg" width="190" height="48" color="0x0A0F1AD6" />
+      <Rectangle id="nasaPillFocus" width="190" height="48" color="0x00000000" />
+      <Label id="nasaPillDot" text="●" translation="[14, 8]" width="20" color="0x22C55EFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
       </Label>
-      <Label id="nasaPillTitle" text="NASA+" translation="[40, 10]" width="72" color="0xF0F0FAFF">
+      <Label id="nasaPillTitle" text="NASA+" translation="[38, 10]" width="70" color="0xF0F0FAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
       </Label>
-      <Label id="nasaPillBadge" text="LIVE" translation="[124, 14]" width="60" horizAlign="right" color="0xA1A1AAFF">
+      <Label id="nasaPillBadge" text="LIVE" translation="[116, 14]" width="60" horizAlign="right" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallestBoldSystemFont" size="14" />
       </Label>
     </Group>
 
-    <Label id="weatherPill" text="Launch weather conditions" translation="[888, 52]" width="660" color="0xE4E4E7FF">
+    <Label id="weatherPill" text="Launch weather conditions" translation="[760, 52]" width="780" horizAlign="right" color="0xE4E4E7FF">
       <Font role="font" uri="font:SmallSystemFont" size="20" />
     </Label>
 
-    <Group id="streamPopover" translation="[320, 100]" visible="false">
-      <Rectangle translation="[-1, -1]" width="542" height="170" color="0xFFFFFF2E" />
-      <Rectangle width="540" height="168" color="0x0B1220D6" />
-      <Label id="popoverHeadline" text="" translation="[18, 16]" width="504" wrap="true" maxLines="3" color="0xF0F0FAFF">
-        <Font role="font" uri="font:SmallBoldSystemFont" size="22" />
-      </Label>
-      <Label id="popoverDetail" text="" translation="[18, 92]" width="504" wrap="true" maxLines="2" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallSystemFont" size="16" />
-      </Label>
-      <Label id="popoverHint" text="" translation="[18, 136]" width="504" color="0x71767BFF">
-        <Font role="font" uri="font:SmallestSystemFont" size="14" />
-      </Label>
-    </Group>
-
     <Group id="refreshBtn" translation="[1568, 42]">
-      <Rectangle id="refreshBorder" translation="[-1, -1]" width="130" height="50" color="0xFFFFFF2E" />
+      <Rectangle id="refreshBorder" translation="[-2, -2]" width="132" height="52" color="0xFFFFFF2E" />
       <Rectangle id="refreshBg" width="128" height="48" color="0x0A0F1AD6" />
       <Rectangle id="refreshFocus" width="128" height="48" color="0x00000000" />
       <Label id="refreshLabel" text="Refresh" translation="[0, 10]" width="128" horizAlign="center" color="0xF0F0FAFF">
@@ -82,7 +68,7 @@
     </Group>
 
     <Group id="aboutBtn" translation="[1712, 42]">
-      <Rectangle id="aboutBorder" translation="[-1, -1]" width="130" height="50" color="0xFFFFFF2E" />
+      <Rectangle id="aboutBorder" translation="[-2, -2]" width="132" height="52" color="0xFFFFFF2E" />
       <Rectangle id="aboutBg" width="128" height="48" color="0x0A0F1AD6" />
       <Rectangle id="aboutFocus" width="128" height="48" color="0x00000000" />
       <Label id="aboutLabel" text="About" translation="[0, 10]" width="128" horizAlign="center" color="0xF0F0FAFF">
@@ -90,7 +76,7 @@
       </Label>
     </Group>
 
-    <Rectangle id="heroBorder" translation="[71, 127]" width="1778" height="282" color="0xFFFFFF2E" />
+    <Rectangle id="heroBorder" translation="[70, 126]" width="1780" height="284" color="0xFFFFFF2E" />
     <Rectangle id="heroCard" translation="[72, 128]" width="1776" height="280" color="0x0B1220D6" />
     <Label id="heroStatus" text="NEXT LAUNCH" translation="[104, 146]" color="0xA1A1AAFF">
       <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
@@ -109,7 +95,7 @@
     </Label>
 
     <Group id="watchLive" translation="[1488, 300]">
-      <Rectangle id="watchLiveBorder" translation="[-1, -1]" width="322" height="66" color="0xFFFFFF2E" />
+      <Rectangle id="watchLiveBorder" translation="[-2, -2]" width="324" height="68" color="0xFFFFFF2E" />
       <Rectangle id="watchLiveBg" width="320" height="64" color="0x0A0F1AD6" />
       <Rectangle id="watchLiveFocus" width="320" height="64" color="0x00000000" />
       <Label id="watchLiveLabel" text="Watch Live" translation="[0, 16]" width="320" horizAlign="center" color="0xF0F0FAFF">
@@ -117,128 +103,143 @@
       </Label>
     </Group>
 
-    <Label id="upcomingHeader" text="Upcoming Launches" translation="[72, 428]" color="0xF0F0FAFF">
+    <Label id="upcomingHeader" text="Upcoming Launches" translation="[72, 424]" color="0xF0F0FAFF">
       <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
     </Label>
 
-    <Group id="upcoming0" translation="[72, 476]">
-      <Rectangle id="upcoming0Border" translation="[-1, -1]" width="870" height="150" color="0xFFFFFF2E" />
-      <Rectangle id="upcoming0Bg" width="868" height="148" color="0x0B1220D6" />
-      <Rectangle id="upcoming0Focus" width="868" height="148" color="0x00000000" />
-      <Label id="upcoming0Eyebrow" text="" translation="[24, 14]" width="820" color="0xA1A1AAFF">
+    <Group id="upcoming0" translation="[72, 468]">
+      <Rectangle id="upcoming0Border" translation="[-2, -2]" width="872" height="116" color="0xFFFFFF2E" />
+      <Rectangle id="upcoming0Bg" width="868" height="112" color="0x0B1220D6" />
+      <Rectangle id="upcoming0Focus" width="868" height="112" color="0x00000000" />
+      <Label id="upcoming0Eyebrow" text="" translation="[20, 10]" width="828" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
       </Label>
-      <Label id="upcoming0Title" text="No upcoming item" translation="[24, 44]" width="820" color="0xF0F0FAFF">
-        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
-      </Label>
-      <Label id="upcoming0Subtitle" text="" translation="[24, 86]" width="820" color="0xB8B8C2FF">
-        <Font role="font" uri="font:SmallSystemFont" size="20" />
-      </Label>
-    </Group>
-
-    <Group id="upcoming1" translation="[980, 476]">
-      <Rectangle id="upcoming1Border" translation="[-1, -1]" width="870" height="150" color="0xFFFFFF2E" />
-      <Rectangle id="upcoming1Bg" width="868" height="148" color="0x0B1220D6" />
-      <Rectangle id="upcoming1Focus" width="868" height="148" color="0x00000000" />
-      <Label id="upcoming1Eyebrow" text="" translation="[24, 14]" width="820" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
-      </Label>
-      <Label id="upcoming1Title" text="" translation="[24, 44]" width="820" color="0xF0F0FAFF">
-        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
-      </Label>
-      <Label id="upcoming1Subtitle" text="" translation="[24, 86]" width="820" color="0xB8B8C2FF">
-        <Font role="font" uri="font:SmallSystemFont" size="20" />
-      </Label>
-    </Group>
-
-    <Label id="conditionsHeader" text="Launch Weather Conditions · Starbase, TX" translation="[72, 644]" color="0xF0F0FAFF">
-      <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
-    </Label>
-
-    <Group id="cond0" translation="[72, 692]">
-      <Rectangle id="cond0Border" translation="[-1, -1]" width="428" height="318" color="0xFFFFFF2E" />
-      <Rectangle id="cond0Bg" width="426" height="316" color="0x0B1220D6" />
-      <Rectangle id="cond0Focus" width="426" height="316" color="0x00000000" />
-      <Label id="cond0Title" text="SURFACE" translation="[20, 18]" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
-      </Label>
-      <Label id="cond0Value" text="Loading" translation="[20, 52]" width="386" color="0xF0F0FAFF">
-        <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
-      </Label>
-      <Label id="cond0Line1" text="" translation="[20, 104]" width="386" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallSystemFont" size="20" />
-      </Label>
-      <Label id="cond0Line2" text="" translation="[20, 136]" width="386" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallSystemFont" size="20" />
-      </Label>
-      <Label id="cond0Line3" text="" translation="[20, 168]" width="386" color="0xFBBF24FF">
-        <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
-      </Label>
-      <Label id="cond0Fresh" text="" translation="[20, 268]" width="386" color="0x71767BFF">
-        <Font role="font" uri="font:SmallestSystemFont" size="16" />
-      </Label>
-    </Group>
-
-    <Group id="cond1" translation="[522, 692]">
-      <Rectangle id="cond1Border" translation="[-1, -1]" width="428" height="318" color="0xFFFFFF2E" />
-      <Rectangle id="cond1Bg" width="426" height="316" color="0x0B1220D6" />
-      <Rectangle id="cond1Focus" width="426" height="316" color="0x00000000" />
-      <Label id="cond1Title" text="UPPER WINDS" translation="[20, 18]" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
-      </Label>
-      <Label id="cond1Value" text="Loading" translation="[20, 52]" width="386" color="0xF0F0FAFF">
+      <Label id="upcoming0Title" text="No upcoming item" translation="[20, 36]" width="828" color="0xF0F0FAFF">
         <Font role="font" uri="font:MediumBoldSystemFont" size="24" />
       </Label>
-      <Label id="cond1Line1" text="" translation="[20, 92]" width="386" color="0xF0F0FAFF">
-        <Font role="font" uri="font:MediumBoldSystemFont" size="24" />
-      </Label>
-      <Label id="cond1Line2" text="1000 / 850 / 700 / 500 hPa (kt)" translation="[20, 140]" width="386" color="0xA1A1AAFF">
+      <Label id="upcoming0Subtitle" text="" translation="[20, 70]" width="828" color="0xB8B8C2FF">
         <Font role="font" uri="font:SmallSystemFont" size="18" />
       </Label>
-      <Label id="cond1Fresh" text="" translation="[20, 268]" width="386" color="0x71767BFF">
-        <Font role="font" uri="font:SmallestSystemFont" size="16" />
+    </Group>
+
+    <Group id="upcoming1" translation="[980, 468]">
+      <Rectangle id="upcoming1Border" translation="[-2, -2]" width="872" height="116" color="0xFFFFFF2E" />
+      <Rectangle id="upcoming1Bg" width="868" height="112" color="0x0B1220D6" />
+      <Rectangle id="upcoming1Focus" width="868" height="112" color="0x00000000" />
+      <Label id="upcoming1Eyebrow" text="" translation="[20, 10]" width="828" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
+      </Label>
+      <Label id="upcoming1Title" text="" translation="[20, 36]" width="828" color="0xF0F0FAFF">
+        <Font role="font" uri="font:MediumBoldSystemFont" size="24" />
+      </Label>
+      <Label id="upcoming1Subtitle" text="" translation="[20, 70]" width="828" color="0xB8B8C2FF">
+        <Font role="font" uri="font:SmallSystemFont" size="18" />
       </Label>
     </Group>
 
-    <Group id="cond2" translation="[972, 692]">
-      <Rectangle id="cond2Border" translation="[-1, -1]" width="428" height="318" color="0xFFFFFF2E" />
-      <Rectangle id="cond2Bg" width="426" height="316" color="0x0B1220D6" />
-      <Rectangle id="cond2Focus" width="426" height="316" color="0x00000000" />
-      <Label id="cond2Title" text="BEACH &amp; ROAD" translation="[20, 18]" color="0xA1A1AAFF">
+    <Label id="conditionsHeader" text="Launch Weather Conditions · Starbase, TX" translation="[72, 600]" color="0xF0F0FAFF">
+      <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
+    </Label>
+
+    <Group id="cond0" translation="[72, 644]">
+      <Rectangle id="cond0Border" translation="[-2, -2]" width="430" height="224" color="0xFFFFFF2E" />
+      <Rectangle id="cond0Bg" width="426" height="220" color="0x0B1220D6" />
+      <Rectangle id="cond0Focus" width="426" height="220" color="0x00000000" />
+      <Label id="cond0Title" text="SURFACE" translation="[16, 12]" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
       </Label>
-      <Label id="cond2Value" text="Loading" translation="[20, 52]" width="386" color="0xF0F0FAFF">
-        <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
+      <Label id="cond0Value" text="Loading" translation="[16, 38]" width="394" color="0xF0F0FAFF">
+        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
       </Label>
-      <Label id="cond2Line1" text="" translation="[20, 104]" width="386" wrap="true" maxLines="2" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallSystemFont" size="20" />
+      <Label id="cond0Line1" text="" translation="[16, 78]" width="394" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="18" />
       </Label>
-      <Label id="cond2Line2" text="" translation="[20, 156]" width="386" wrap="true" maxLines="2" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallSystemFont" size="20" />
+      <Label id="cond0Line2" text="" translation="[16, 104]" width="394" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="18" />
       </Label>
-      <Label id="cond2Fresh" text="" translation="[20, 268]" width="386" color="0x71767BFF">
-        <Font role="font" uri="font:SmallestSystemFont" size="16" />
+      <Label id="cond0Line3" text="" translation="[16, 130]" width="394" color="0xFBBF24FF">
+        <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
+      </Label>
+      <Label id="cond0Fresh" text="" translation="[16, 186]" width="394" color="0x71767BFF">
+        <Font role="font" uri="font:SmallestSystemFont" size="15" />
       </Label>
     </Group>
 
-    <Group id="cond3" translation="[1422, 692]">
-      <Rectangle id="cond3Border" translation="[-1, -1]" width="428" height="318" color="0xFFFFFF2E" />
-      <Rectangle id="cond3Bg" width="426" height="316" color="0x0B1220D6" />
-      <Rectangle id="cond3Focus" width="426" height="316" color="0x00000000" />
-      <Label id="cond3Title" text="VISIBILITY &amp; AIRSPACE" translation="[20, 18]" width="386" color="0xA1A1AAFF">
+    <Group id="cond1" translation="[522, 644]">
+      <Rectangle id="cond1Border" translation="[-2, -2]" width="430" height="224" color="0xFFFFFF2E" />
+      <Rectangle id="cond1Bg" width="426" height="220" color="0x0B1220D6" />
+      <Rectangle id="cond1Focus" width="426" height="220" color="0x00000000" />
+      <Label id="cond1Title" text="UPPER WINDS" translation="[16, 12]" color="0xA1A1AAFF">
         <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
       </Label>
-      <Label id="cond3Value" text="Loading" translation="[20, 52]" width="386" color="0xF0F0FAFF">
-        <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
+      <Label id="cond1Value" text="Loading" translation="[16, 38]" width="394" color="0xF0F0FAFF">
+        <Font role="font" uri="font:MediumBoldSystemFont" size="22" />
       </Label>
-      <Label id="cond3Line1" text="" translation="[20, 104]" width="386" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallSystemFont" size="20" />
+      <Label id="cond1Line1" text="" translation="[16, 72]" width="394" color="0xF0F0FAFF">
+        <Font role="font" uri="font:MediumBoldSystemFont" size="22" />
       </Label>
-      <Label id="cond3Line2" text="" translation="[20, 148]" width="386" wrap="true" maxLines="2" color="0xA1A1AAFF">
-        <Font role="font" uri="font:SmallSystemFont" size="20" />
+      <Label id="cond1Line2" text="1000 / 850 / 700 / 500 hPa (kt)" translation="[16, 110]" width="394" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="16" />
       </Label>
-      <Label id="cond3Fresh" text="" translation="[20, 268]" width="386" color="0x71767BFF">
-        <Font role="font" uri="font:SmallestSystemFont" size="16" />
+      <Label id="cond1Fresh" text="" translation="[16, 186]" width="394" color="0x71767BFF">
+        <Font role="font" uri="font:SmallestSystemFont" size="15" />
+      </Label>
+    </Group>
+
+    <Group id="cond2" translation="[972, 644]">
+      <Rectangle id="cond2Border" translation="[-2, -2]" width="430" height="224" color="0xFFFFFF2E" />
+      <Rectangle id="cond2Bg" width="426" height="220" color="0x0B1220D6" />
+      <Rectangle id="cond2Focus" width="426" height="220" color="0x00000000" />
+      <Label id="cond2Title" text="BEACH &amp; ROAD" translation="[16, 12]" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
+      </Label>
+      <Label id="cond2Value" text="Loading" translation="[16, 38]" width="394" color="0xF0F0FAFF">
+        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+      </Label>
+      <Label id="cond2Line1" text="" translation="[16, 78]" width="394" wrap="true" maxLines="2" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="18" />
+      </Label>
+      <Label id="cond2Line2" text="" translation="[16, 122]" width="394" wrap="true" maxLines="2" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="18" />
+      </Label>
+      <Label id="cond2Fresh" text="" translation="[16, 186]" width="394" color="0x71767BFF">
+        <Font role="font" uri="font:SmallestSystemFont" size="15" />
+      </Label>
+    </Group>
+
+    <Group id="cond3" translation="[1422, 644]">
+      <Rectangle id="cond3Border" translation="[-2, -2]" width="430" height="224" color="0xFFFFFF2E" />
+      <Rectangle id="cond3Bg" width="426" height="220" color="0x0B1220D6" />
+      <Rectangle id="cond3Focus" width="426" height="220" color="0x00000000" />
+      <Label id="cond3Title" text="VISIBILITY &amp; AIRSPACE" translation="[16, 12]" width="394" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallBoldSystemFont" size="16" />
+      </Label>
+      <Label id="cond3Value" text="Loading" translation="[16, 38]" width="394" color="0xF0F0FAFF">
+        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+      </Label>
+      <Label id="cond3Line1" text="" translation="[16, 78]" width="394" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="18" />
+      </Label>
+      <Label id="cond3Line2" text="" translation="[16, 110]" width="394" wrap="true" maxLines="2" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="18" />
+      </Label>
+      <Label id="cond3Fresh" text="" translation="[16, 186]" width="394" color="0x71767BFF">
+        <Font role="font" uri="font:SmallestSystemFont" size="15" />
+      </Label>
+    </Group>
+
+    <!-- Last child so the now-playing popover always draws above the Next Launch card. -->
+    <Group id="streamPopover" translation="[300, 100]" visible="false">
+      <Rectangle translation="[-2, -2]" width="544" height="172" color="0x38BDF8FF" opacity="1.0" />
+      <Rectangle width="540" height="168" color="0x0B1220FF" opacity="1.0" />
+      <Label id="popoverHeadline" text="" translation="[18, 16]" width="504" wrap="true" maxLines="3" color="0xF0F0FAFF">
+        <Font role="font" uri="font:SmallBoldSystemFont" size="22" />
+      </Label>
+      <Label id="popoverDetail" text="" translation="[18, 92]" width="504" wrap="true" maxLines="2" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="16" />
+      </Label>
+      <Label id="popoverHint" text="" translation="[18, 136]" width="504" color="0x71767BFF">
+        <Font role="font" uri="font:SmallestSystemFont" size="14" />
       </Label>
     </Group>
   </children>

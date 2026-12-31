@@ -26,7 +26,7 @@ function LiftoffConfig() as object
         httpTimeoutMs: 12000
         launchBroadcastID: "launch-broadcast"
         nasaPlusID: "nasa-plus"
-        launchBroadcastTitle: "Launch Broadcast"
+        launchBroadcastTitle: "SpaceX"
         nasaPlusTitle: "NASA+"
         nasaPlusLinearHLS: "https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8"
     }

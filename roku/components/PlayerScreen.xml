@@ -59,7 +59,7 @@
         <Label id="switch0Badge" text="STANDBY" translation="[24, 24]" color="0xA1A1AAFF">
           <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
         </Label>
-        <Label id="switch0Title" text="Launch Broadcast" translation="[24, 64]" color="0xF0F0FAFF">
+        <Label id="switch0Title" text="SpaceX" translation="[24, 64]" color="0xF0F0FAFF">
           <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
         </Label>
       </Group>
