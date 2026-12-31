@@ -153,6 +153,7 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertTrue(disclaimer.label.contains("Unofficial"))
         XCTAssertTrue(disclaimer.label.contains("not affiliated"))
         XCTAssertTrue(app.descendants(matching: .any)["settings.aboutSummary"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["See Starbase pad, weather, beach, and visibility conditions at a glance."].waitForExistence(timeout: 3))
 
         let footer = app.descendants(matching: .any)["settings.supportFooter"]
         XCTAssertTrue(footer.waitForExistence(timeout: 5))
@@ -192,6 +193,8 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertGreaterThan(title.frame.minX, qr.frame.maxX - 1)
         XCTAssertGreaterThan(caption.frame.minX, qr.frame.maxX - 1)
         XCTAssertGreaterThan(footer.frame.minY, disclaimer.frame.maxY)
+        XCTAssertGreaterThan(footer.frame.minY, window.height * 0.55)
+        XCTAssertGreaterThan(qr.frame.minY, app.staticTexts["See Starbase pad, weather, beach, and visibility conditions at a glance."].frame.maxY)
     }
 
     func testNASAPlusFocusPreviewShowsUntruncatedProgramDetail() {
