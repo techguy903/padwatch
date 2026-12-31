@@ -198,8 +198,8 @@ final class LaunchSiteTests: XCTestCase {
             airspace: .loading
         )
         XCTAssertEqual(
-            StarbaseReadout.topBarLine(conditions: conditions, site: .capeCanaveral),
-            "74°F · SE 14 mph · 10 mi Vis"
+            StarbaseReadout.topBarLine(conditions: conditions, site: .capeCanaveral, padName: "SLC-40"),
+            "74°F · SE 14 mph · SLC-40 · 10 mi Vis"
         )
         XCTAssertEqual(
             LaunchWeatherConditionsCopy.heading(site: .capeCanaveral),
@@ -236,5 +236,361 @@ final class LaunchSiteTests: XCTestCase {
         XCTAssertNil(conditions.beachAccess.value)
         XCTAssertFalse(http.requestedURLs.contains(where: { $0.absoluteString.contains("beach-road-access") }))
         XCTAssertEqual(conditions.airspace.value?.summary, "No Cape Canaveral-area TFR")
+    }
+
+    func testCandidateStationsPreferPreferredThenNearestAndCapAtFive() {
+        let ids = NWSClient.candidateStationIDs(
+            preferredStationID: "KXMR",
+            identifiers: ["KTTS", "KXMR", "KX21", "KCOF", "KMLB", "KDAB"]
+        )
+        XCTAssertEqual(ids, ["KXMR", "KTTS", "KX21", "KCOF", "KMLB"])
+
+        let unlistedPreferred = NWSClient.candidateStationIDs(
+            preferredStationID: "KXMR",
+            identifiers: ["KTTS", "KX21"]
+        )
+        XCTAssertEqual(unlistedPreferred.first, "KXMR")
+        XCTAssertEqual(unlistedPreferred, ["KXMR", "KTTS", "KX21"])
+    }
+
+    func testMETARParserReadsRemarkTenthsBodyGroupAndZero() {
+        XCTAssertEqual(
+            METARParser.temperatureCelsius(from: "KXMR 311955Z AUTO 01013KT 10SM CLR 20/12 A3005 RMK AO2 SLP179 T01950115 $") ?? -999,
+            19.5,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(METARParser.temperatureCelsius(from: "KXYZ 010000Z 00000KT 10SM CLR M02/M05 A3000") ?? -999, -2, accuracy: 0.001)
+        XCTAssertEqual(METARParser.temperatureCelsius(from: "KXYZ 010000Z 00000KT 10SM CLR 00/M01 A3000") ?? -999, 0, accuracy: 0.001)
+        XCTAssertEqual(METARParser.temperatureCelsius(from: "KXYZ RMK T00001015") ?? -999, 0, accuracy: 0.001)
+    }
+
+    func testPrimaryNullStructuredFieldsRecoverMETARThenFillFromSecondStation() async throws {
+        let http = StubHTTP()
+        stubCapePointsAndStations(http, stations: ["KXMR", "KTTS", "KX21", "KCOF", "KMLB"])
+        http.add(matching: "/stations/KXMR/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "timestamp":"2026-12-31T19:55:00+00:00",
+          "textDescription":"",
+          "temperature":{"unitCode":"wmoUnit:degC","value":null,"qualityControl":"Z"},
+          "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":null,"qualityControl":"Z"},
+          "windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":null,"qualityControl":"Z"},
+          "rawMessage":"KXMR 311955Z AUTO 01013KT 10SM CLR 20/12 A3005 RMK AO2 SLP179 T01950115 $"
+        }}
+        """))
+        http.add(matching: "/stations/KTTS/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "timestamp":"2026-12-31T19:55:00+00:00",
+          "textDescription":"Clear",
+          "temperature":{"unitCode":"wmoUnit:degC","value":21.0},
+          "windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":10},
+          "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":24.14},
+          "windGust":{"unitCode":"wmoUnit:km_h-1","value":null},
+          "visibility":{"unitCode":"wmoUnit:m","value":16093.44}
+        }}
+        """))
+        http.add(matching: "alerts/active", body: Fixture.data(#"{"features":[]}"#))
+
+        let snapshot = await capeNWS(http).load()
+        let weather = try XCTUnwrap(snapshot.value)
+        XCTAssertEqual(weather.stationID, "KXMR")
+        XCTAssertEqual(weather.temperatureFahrenheit ?? -999, Units.fahrenheit(fromCelsius: 19.5), accuracy: 0.01)
+        XCTAssertEqual(weather.temperatureHeadline, "67°F")
+        XCTAssertEqual(weather.windDirectionDegrees, 10)
+        XCTAssertEqual(weather.windSpeedMPH ?? 0, 15.00, accuracy: 0.05)
+        XCTAssertEqual(weather.visibilityMiles ?? 0, 10, accuracy: 0.01)
+        XCTAssertEqual(weather.summary, "Clear")
+        XCTAssertFalse(weather.temperatureHeadline.contains("unavailable"))
+    }
+
+    func testZeroCelsiusStructuredTemperatureIsValid() async throws {
+        let http = StubHTTP()
+        stubCapePointsAndStations(http, stations: ["KXMR"])
+        http.add(matching: "/stations/KXMR/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "timestamp":"2026-12-31T19:55:00+00:00",
+          "textDescription":"Clear",
+          "temperature":{"unitCode":"wmoUnit:degC","value":0},
+          "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":10},
+          "windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":0},
+          "visibility":{"unitCode":"wmoUnit:m","value":16093.44}
+        }}
+        """))
+        http.add(matching: "alerts/active", body: Fixture.data(#"{"features":[]}"#))
+        let snapshot = await capeNWS(http).load()
+        let weather = try XCTUnwrap(snapshot.value)
+        XCTAssertEqual(weather.temperatureFahrenheit ?? -999, 32, accuracy: 0.01)
+        XCTAssertEqual(weather.temperatureHeadline, "32°F")
+    }
+
+    func testPrimaryStationErrorFallsBackToNextStation() async throws {
+        let http = StubHTTP()
+        stubCapePointsAndStations(http, stations: ["KXMR", "KTTS"])
+        http.add(matching: "/stations/KXMR/observations/latest", status: 500, body: Fixture.data(#"{"error":"upstream"}"#))
+        http.add(matching: "/stations/KTTS/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "timestamp":"2026-12-31T19:55:00+00:00",
+          "textDescription":"Clear",
+          "temperature":{"unitCode":"wmoUnit:degC","value":20},
+          "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":16.09344},
+          "windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":0},
+          "visibility":{"unitCode":"wmoUnit:m","value":16093.44}
+        }}
+        """))
+        http.add(matching: "alerts/active", body: Fixture.data(#"{"features":[]}"#))
+        let snapshot = await capeNWS(http).load()
+        let weather = try XCTUnwrap(snapshot.value)
+        XCTAssertEqual(weather.stationID, "KTTS")
+        XCTAssertEqual(weather.temperatureHeadline, "68°F")
+        XCTAssertEqual(weather.windLine, "N 10 mph")
+    }
+
+    func testStalePrimaryObservationFallsBackToNextStation() async throws {
+        let http = StubHTTP()
+        stubCapePointsAndStations(http, stations: ["KXMR", "KTTS"])
+        http.add(matching: "/stations/KXMR/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "timestamp":"2026-12-31T12:00:00+00:00",
+          "textDescription":"Stale",
+          "temperature":{"unitCode":"wmoUnit:degC","value":10}
+        }}
+        """))
+        http.add(matching: "/stations/KTTS/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "timestamp":"2026-12-31T19:50:00+00:00",
+          "textDescription":"Clear",
+          "temperature":{"unitCode":"wmoUnit:degC","value":20},
+          "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":16.09344},
+          "windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":90},
+          "visibility":{"unitCode":"wmoUnit:m","value":16093.44}
+        }}
+        """))
+        http.add(matching: "alerts/active", body: Fixture.data(#"{"features":[]}"#))
+        let snapshot = await capeNWS(http).load()
+        let weather = try XCTUnwrap(snapshot.value)
+        XCTAssertEqual(weather.stationID, "KTTS")
+        XCTAssertEqual(weather.summary, "Clear")
+        XCTAssertEqual(weather.temperatureHeadline, "68°F")
+    }
+
+    func testTotalNWSFailureFallsBackToOpenMeteoSurface() async throws {
+        let http = StubHTTP()
+        http.failAll()
+        let windHTTP = StubHTTP()
+        windHTTP.add(
+            matching: "api.open-meteo.com",
+            body: Fixture.data("""
+            {"current":{
+              "time":"2026-12-31T15:00",
+              "temperature_2m":19.4,
+              "visibility":16093.44,
+              "wind_speed_10m":13.9,
+              "wind_direction_10m":0,
+              "wind_gusts_10m":16.0
+            }}
+            """)
+        )
+        let airHTTP = StubHTTP()
+        airHTTP.add(url: TFRClient.listURL, body: Fixture.data("[]"))
+        let client = StarbaseConditionsClient(
+            site: .capeCanaveral,
+            surface: NWSClient(site: .capeCanaveral, http: http, cache: MemoryResponseCache(), now: capeNow),
+            winds: OpenMeteoClient(site: .capeCanaveral, http: windHTTP, cache: MemoryResponseCache(), now: capeNow),
+            beach: BeachAccessClient(http: http, cache: MemoryResponseCache(), now: capeNow),
+            airspace: TFRClient(site: .capeCanaveral, http: airHTTP, cache: MemoryResponseCache(), now: capeNow)
+        )
+        let conditions = await client.load()
+        let weather = try XCTUnwrap(conditions.surface.value)
+        XCTAssertEqual(weather.temperatureHeadline, "67°F")
+        XCTAssertEqual(weather.windDirectionDegrees, 0)
+        XCTAssertEqual(weather.visibilityMiles ?? 0, 10, accuracy: 0.05)
+        XCTAssertEqual(
+            StarbaseReadout.topBarLine(conditions: conditions, site: .capeCanaveral, padName: "SLC-40"),
+            "67°F · N 16 mph · SLC-40 · No TFR · 10 mi Vis"
+        )
+        XCTAssertFalse(weather.temperatureHeadline.contains("Temperature unavailable"))
+    }
+
+    func testCachedReadsFillMissingSurfaceTemperatureFromOpenMeteo() throws {
+        let cache = MemoryResponseCache()
+        let partial = SurfaceWeather(stationID: "KXMR", summary: "Clear", alerts: [])
+        cache.write(
+            key: LaunchSite.capeCanaveral.surfaceCacheKey,
+            entry: CachedEntry(fetchedAt: capeNow(), payload: try FeedCoding.encoder().encode(partial))
+        )
+        let profile = WindProfile(
+            surfaceSpeedKnots: 13.9,
+            surfaceDirectionDegrees: 0,
+            surfaceTemperatureCelsius: 19.4,
+            surfaceVisibilityMeters: 16093.44
+        )
+        cache.write(
+            key: LaunchSite.capeCanaveral.windsCacheKey,
+            entry: CachedEntry(fetchedAt: capeNow(), payload: try FeedCoding.encoder().encode(profile))
+        )
+        let client = StarbaseConditionsClient.forSite(
+            .capeCanaveral,
+            http: StubHTTP(),
+            cache: cache,
+            now: capeNow
+        )
+        let cached = client.cached()
+        XCTAssertEqual(cached.surface.value?.temperatureHeadline, "67°F")
+        XCTAssertEqual(cached.surface.value?.visibilityMiles ?? 0, 10, accuracy: 0.05)
+        XCTAssertNotNil(cached.surface.value?.windSpeedMPH)
+    }
+
+    func testRefreshForceRevalidateBypassesPartialCacheAndRunsFallbackChain() async throws {
+        let cache = MemoryResponseCache()
+        let partial = SurfaceWeather(stationID: "KXMR", summary: "", temperatureFahrenheit: nil, alerts: [])
+        cache.write(
+            key: LaunchSite.capeCanaveral.surfaceCacheKey,
+            entry: CachedEntry(fetchedAt: capeNow(), payload: try FeedCoding.encoder().encode(partial))
+        )
+        cache.write(
+            key: LaunchSite.capeCanaveral.windsCacheKey,
+            entry: CachedEntry(
+                fetchedAt: capeNow(),
+                payload: try FeedCoding.encoder().encode(WindProfile(surfaceSpeedKnots: 1))
+            )
+        )
+
+        let staleHTTP = StubHTTP()
+        staleHTTP.failAll()
+        let cachedClient = StarbaseConditionsClient.forSite(
+            .capeCanaveral,
+            http: staleHTTP,
+            cache: cache,
+            now: capeNow
+        )
+        let withoutForce = await cachedClient.load(forceRevalidate: false)
+        XCTAssertEqual(withoutForce.surface.state, .fresh)
+        XCTAssertNil(withoutForce.surface.value?.temperatureFahrenheit)
+
+        let http = StubHTTP()
+        stubCapePointsAndStations(http, stations: ["KXMR", "KTTS"])
+        http.add(matching: "/stations/KXMR/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "timestamp":"2026-12-31T19:55:00+00:00",
+          "temperature":{"unitCode":"wmoUnit:degC","value":null},
+          "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":null},
+          "windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":null},
+          "rawMessage":"KXMR 311955Z AUTO 01013KT 10SM CLR 20/12 A3005 RMK AO2 T01950115"
+        }}
+        """))
+        http.add(matching: "/stations/KTTS/observations/latest", body: Fixture.data("""
+        {"properties":{
+          "timestamp":"2026-12-31T19:55:00+00:00",
+          "textDescription":"Clear",
+          "temperature":{"unitCode":"wmoUnit:degC","value":21},
+          "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":25.74968},
+          "windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":0},
+          "visibility":{"unitCode":"wmoUnit:m","value":16093.44}
+        }}
+        """))
+        http.add(matching: "alerts/active", body: Fixture.data(#"{"features":[]}"#))
+        http.add(url: TFRClient.listURL, body: Fixture.data("[]"))
+        http.add(
+            matching: "api.open-meteo.com",
+            body: Fixture.data(#"{"current":{"temperature_2m":18.0,"visibility":8000,"wind_speed_10m":5,"wind_direction_10m":90}}"#)
+        )
+
+        let refreshClient = StarbaseConditionsClient.forSite(
+            .capeCanaveral,
+            http: http,
+            cache: cache,
+            now: capeNow
+        )
+        let refreshed = await refreshClient.load(forceRevalidate: true)
+        XCTAssertEqual(refreshed.surface.state, .revalidated)
+        XCTAssertEqual(refreshed.surface.value?.temperatureHeadline, "67°F")
+        XCTAssertEqual(refreshed.surface.value?.windDirectionDegrees, 0)
+        XCTAssertEqual(refreshed.surface.value?.visibilityMiles ?? 0, 10, accuracy: 0.05)
+        XCTAssertFalse(http.requestedURLs.isEmpty)
+        XCTAssertTrue(http.requestedURLs.contains(where: { $0.absoluteString.contains("/stations/KXMR/observations/latest") }))
+        XCTAssertTrue(http.requestedURLs.contains(where: { $0.absoluteString.contains("/stations/KTTS/observations/latest") }))
+    }
+
+    func testLegacyWindProfileCacheDecodesWithoutTemperatureOrVisibility() throws {
+        let json = """
+        {"surfaceSpeedKnots":5.6,"surfaceGustKnots":6.0,"surfaceDirectionDegrees":104,"upperLevels":[]}
+        """
+        let profile = try FeedCoding.decoder().decode(WindProfile.self, from: Fixture.data(json))
+        XCTAssertEqual(profile.surfaceSpeedKnots, 5.6)
+        XCTAssertNil(profile.surfaceTemperatureCelsius)
+        XCTAssertNil(profile.surfaceVisibilityMeters)
+    }
+
+    func testNonStarbaseTopBarShowsPadAndTFRStatus() {
+        let weather = SurfaceWeather(
+            stationID: "KXMR",
+            summary: "Clear",
+            temperatureFahrenheit: 67,
+            windSpeedMPH: 16,
+            windDirectionDegrees: 0,
+            visibilityMiles: 10
+        )
+        let surface = FeedSnapshot(value: weather, lastUpdated: Date(), state: .fresh, message: nil)
+        let clear = StarbaseConditions(
+            surface: surface,
+            upperWinds: .loading,
+            beachAccess: .loading,
+            airspace: FeedSnapshot(
+                value: AirspaceStatus(activeCount: 0, launchHazardActive: false, summary: "No Cape Canaveral-area TFR", notices: []),
+                lastUpdated: Date(),
+                state: .revalidated,
+                message: nil
+            )
+        )
+        XCTAssertEqual(
+            StarbaseReadout.topBarLine(conditions: clear, site: .capeCanaveral, padName: "SLC-40"),
+            "67°F · N 16 mph · SLC-40 · No TFR · 10 mi Vis"
+        )
+
+        let active = StarbaseConditions(
+            surface: surface,
+            upperWinds: .loading,
+            beachAccess: .loading,
+            airspace: FeedSnapshot(
+                value: AirspaceStatus(activeCount: 1, launchHazardActive: true, summary: "1 launch-area TFR", notices: []),
+                lastUpdated: Date(),
+                state: .fresh,
+                message: nil
+            )
+        )
+        XCTAssertEqual(
+            StarbaseReadout.topBarLine(conditions: active, site: .capeCanaveral, padName: "SLC-40"),
+            "67°F · N 16 mph · SLC-40 · 1 TFR · 10 mi Vis"
+        )
+
+        let failed = StarbaseConditions(
+            surface: surface,
+            upperWinds: .loading,
+            beachAccess: .loading,
+            airspace: FeedSnapshot(value: nil, lastUpdated: nil, state: .unavailable, message: "Unavailable")
+        )
+        XCTAssertEqual(
+            StarbaseReadout.topBarLine(conditions: failed, site: .capeCanaveral, padName: "SLC-40"),
+            "67°F · N 16 mph · SLC-40 · 10 mi Vis"
+        )
+        XCTAssertFalse(
+            StarbaseReadout.topBarLine(conditions: failed, site: .capeCanaveral, padName: "SLC-40").contains("TFR")
+        )
+    }
+
+    private var capeNow: @Sendable () -> Date {
+        { Fixture.date("2026-12-31T20:00:00Z") }
+    }
+
+    private func capeNWS(_ http: StubHTTP) -> NWSClient {
+        NWSClient(site: .capeCanaveral, http: http, cache: MemoryResponseCache(), now: capeNow)
+    }
+
+    private func stubCapePointsAndStations(_ http: StubHTTP, stations: [String]) {
+        http.add(
+            matching: "/points/28.5619,-80.5774",
+            body: Fixture.data(#"{"properties":{"observationStations":"https://api.weather.gov/gridpoints/MLB/57,72/stations"}}"#)
+        )
+        let features = stations.map { #"{"properties":{"stationIdentifier":"\#($0)"}}"# }.joined(separator: ",")
+        http.add(matching: "/gridpoints/MLB/57,72/stations", body: Fixture.data("{\"features\":[\(features)]}"))
     }
 }

@@ -204,7 +204,11 @@ struct HomeView: View {
     private func topBar(_ metrics: HomeLayoutMetrics) -> some View {
         HomeTopBar(
             streams: model.streams,
-            conditionsLine: StarbaseReadout.topBarLine(conditions: model.conditions, site: model.launchSite),
+            conditionsLine: StarbaseReadout.topBarLine(
+                conditions: model.conditions,
+                site: model.launchSite,
+                padName: LaunchSiteResolver.shortPadName(model.hero?.pad)
+            ),
             nasaPreview: NASAPlusPreviewCopy.make(
                 stream: nasaPlusStream,
                 events: model.nasaPlusEvents,
@@ -1012,7 +1016,7 @@ private struct UpcomingLaunchCard: View {
             Text(item.eyebrow)
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(isFocused ? Color.white : Theme.muted)
-                .tracking(0.7)
+                .tracking(0.2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(item.title)

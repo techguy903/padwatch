@@ -130,6 +130,10 @@ public struct WindProfile: Codable, Equatable, Sendable {
     public var surfaceSpeedKnots: Double?
     public var surfaceGustKnots: Double?
     public var surfaceDirectionDegrees: Double?
+    /// Open-Meteo `temperature_2m` in Celsius. Optional so older on-disk caches still decode.
+    public var surfaceTemperatureCelsius: Double?
+    /// Open-Meteo `visibility` in meters. Optional so older on-disk caches still decode.
+    public var surfaceVisibilityMeters: Double?
     public var upperLevels: [WindLevel]
     public var observedAt: Date?
 
@@ -137,12 +141,16 @@ public struct WindProfile: Codable, Equatable, Sendable {
         surfaceSpeedKnots: Double? = nil,
         surfaceGustKnots: Double? = nil,
         surfaceDirectionDegrees: Double? = nil,
+        surfaceTemperatureCelsius: Double? = nil,
+        surfaceVisibilityMeters: Double? = nil,
         upperLevels: [WindLevel] = [],
         observedAt: Date? = nil
     ) {
         self.surfaceSpeedKnots = surfaceSpeedKnots
         self.surfaceGustKnots = surfaceGustKnots
         self.surfaceDirectionDegrees = surfaceDirectionDegrees
+        self.surfaceTemperatureCelsius = surfaceTemperatureCelsius
+        self.surfaceVisibilityMeters = surfaceVisibilityMeters
         self.upperLevels = upperLevels
         self.observedAt = observedAt
     }

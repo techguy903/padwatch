@@ -3,6 +3,9 @@ import Foundation
 public struct NWSClient: Sendable {
     public static let cacheKey = "nws.starbase.surface.v1"
     public static let freshTTL: TimeInterval = 5 * 60
+    /// Skip a station whose latest observation is older than this.
+    public static let observationMaxAge: TimeInterval = 2 * 60 * 60
+    public static let maxCandidateStations = 5
 
     public static var pointsURL: URL {
         pointsURL(latitude: StarbaseSite.latitude, longitude: StarbaseSite.longitude, precise: false)
@@ -26,6 +29,44 @@ public struct NWSClient: Sendable {
             URLQueryItem(name: "point", value: "\(lat),\(lon)")
         ]
         return components.url!
+    }
+
+    /// Preferred station first when it is listed or looks like a valid ID, then nearest stations, capped at 5.
+    public static func candidateStationIDs(
+        preferredStationID: String,
+        identifiers: [String],
+        limit: Int = maxCandidateStations
+    ) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+
+        func append(_ raw: String) {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard isValidStationID(trimmed) else { return }
+            let key = trimmed.uppercased()
+            guard seen.insert(key).inserted else { return }
+            result.append(trimmed)
+        }
+
+        let preferred = preferredStationID.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isValidStationID(preferred) {
+            if let listed = identifiers.first(where: { $0.caseInsensitiveCompare(preferred) == .orderedSame }) {
+                append(listed)
+            } else {
+                append(preferred)
+            }
+        }
+        for identifier in identifiers {
+            append(identifier)
+            if result.count >= max(limit, 0) { break }
+        }
+        return Array(result.prefix(max(limit, 0)))
+    }
+
+    public static func isValidStationID(_ value: String) -> Bool {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (3...6).contains(trimmed.count) else { return false }
+        return trimmed.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) }
     }
 
     public var http: any HTTPFetching
@@ -101,12 +142,33 @@ public struct NWSClient: Sendable {
             throw FeedError.unparsed
         }
         let stationsURL = try await observationStationsURL()
-        let stationID = try await selectStation(from: stationsURL)
-        async let observationTask = observation(for: stationID)
+        let candidates = try await candidateStations(from: stationsURL)
+        guard !candidates.isEmpty else { throw FeedError.unparsed }
+
         async let alertsTask = activeAlerts()
-        let observationValue = try await observationTask
+        var merged: SurfaceWeather?
+        for stationID in candidates {
+            do {
+                let observation = try await observation(for: stationID)
+                if isStale(observation) { continue }
+                let weather = Self.combine(stationID: stationID, observation: observation, alerts: [])
+                if let current = merged {
+                    merged = Self.filling(current, from: weather)
+                } else {
+                    merged = weather
+                }
+                if let merged, Self.hasTemperatureWindAndVisibility(merged) {
+                    break
+                }
+            } catch {
+                continue
+            }
+        }
+
         let alertsValue = try await alertsTask
-        return Self.combine(stationID: stationID, observation: observationValue, alerts: alertsValue)
+        guard var weather = merged else { throw FeedError.unparsed }
+        weather.alerts = alertsValue
+        return weather
     }
 
     private func observationStationsURL() async throws -> URL {
@@ -121,28 +183,28 @@ public struct NWSClient: Sendable {
         return url
     }
 
-    private func selectStation(from url: URL) async throws -> String {
+    private func candidateStations(from url: URL) async throws -> [String] {
         var request = URLRequest(url: url)
         request.setValue("application/geo+json, application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await http.data(for: request)
         let body = try HTTP.validate(response, data: data)
         let stations = try JSONDecoder().decode(StationsDocument.self, from: body)
         let identifiers = stations.features.map(\.properties.stationIdentifier).filter { !$0.isEmpty }
-        if !preferredStationID.isEmpty,
-           let preferred = identifiers.first(where: { $0.caseInsensitiveCompare(preferredStationID) == .orderedSame }) {
-            return preferred
-        }
-        guard let first = identifiers.first else { throw FeedError.unparsed }
-        return first
+        return Self.candidateStationIDs(preferredStationID: preferredStationID, identifiers: identifiers)
     }
 
-    private func observation(for stationID: String) async throws -> ObservationProperties {
+    fileprivate func observation(for stationID: String) async throws -> ObservationProperties {
         let url = URLLiteral.make("https://api.weather.gov/stations/\(stationID)/observations/latest")
         var request = URLRequest(url: url)
         request.setValue("application/geo+json, application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await http.data(for: request)
         let body = try HTTP.validate(response, data: data)
         return try JSONDecoder().decode(ObservationDocument.self, from: body).properties
+    }
+
+    fileprivate func isStale(_ observation: ObservationProperties) -> Bool {
+        guard let stamp = observation.timestamp.flatMap(FeedCoding.date(from:)) else { return false }
+        return now().timeIntervalSince(stamp) > Self.observationMaxAge
     }
 
     private func activeAlerts() async throws -> [WeatherAlert] {
@@ -165,10 +227,12 @@ public struct NWSClient: Sendable {
 
     fileprivate static func combine(stationID: String, observation: ObservationProperties, alerts: [WeatherAlert]) -> SurfaceWeather {
         let summary = observation.textDescription?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let structuredCelsius = observation.temperature?.value
+        let recoveredCelsius = structuredCelsius ?? observation.rawMessage.flatMap(METARParser.temperatureCelsius(from:))
         return SurfaceWeather(
             stationID: stationID,
             summary: summary,
-            temperatureFahrenheit: observation.temperature?.value.map(Units.fahrenheit(fromCelsius:)),
+            temperatureFahrenheit: recoveredCelsius.map(Units.fahrenheit(fromCelsius:)),
             windSpeedMPH: observation.windSpeed.flatMap { quantity in
                 quantity.value.flatMap { Units.milesPerHour(value: $0, unitCode: quantity.unitCode) }
             },
@@ -183,6 +247,99 @@ public struct NWSClient: Sendable {
             alerts: alerts,
             observedAt: observation.timestamp.flatMap(FeedCoding.date(from:))
         )
+    }
+
+    /// Keep valid primary fields and fill still-missing temperature, wind, visibility, and condition.
+    /// Wind speed, direction, and gust stay together from the same station.
+    static func filling(_ primary: SurfaceWeather, from next: SurfaceWeather) -> SurfaceWeather {
+        var merged = primary
+        if merged.temperatureFahrenheit == nil {
+            merged.temperatureFahrenheit = next.temperatureFahrenheit
+        }
+        if merged.windSpeedMPH == nil, next.windSpeedMPH != nil {
+            merged.windSpeedMPH = next.windSpeedMPH
+            merged.windDirectionDegrees = next.windDirectionDegrees
+            merged.windGustMPH = next.windGustMPH
+        }
+        if merged.visibilityMiles == nil {
+            merged.visibilityMiles = next.visibilityMiles
+        }
+        if merged.summary.isEmpty, !next.summary.isEmpty {
+            merged.summary = next.summary
+        }
+        if merged.humidityPercent == nil {
+            merged.humidityPercent = next.humidityPercent
+        }
+        if merged.observedAt == nil {
+            merged.observedAt = next.observedAt
+        }
+        return merged
+    }
+
+    static func hasTemperatureWindAndVisibility(_ weather: SurfaceWeather) -> Bool {
+        weather.temperatureFahrenheit != nil
+            && weather.windSpeedMPH != nil
+            && weather.visibilityMiles != nil
+    }
+}
+
+/// Parses METAR temperature from NWS `rawMessage` when structured fields are QC-null.
+enum METARParser {
+    static func temperatureCelsius(from rawMessage: String) -> Double? {
+        let raw = rawMessage.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        if let precise = remarkTenthsCelsius(raw) {
+            return precise
+        }
+        return bodyWholeCelsius(raw)
+    }
+
+    /// `T01950115` in RMK: tenths of °C. Sign digit 1 means negative. `T0000` is a valid 0°C.
+    private static func remarkTenthsCelsius(_ raw: String) -> Double? {
+        let haystack: String
+        if let range = raw.range(of: " RMK ") {
+            haystack = String(raw[range.upperBound...])
+        } else {
+            haystack = raw
+        }
+        guard let match = haystack.range(of: #"T([01])(\d{3})(?:[01]\d{3})?"#, options: .regularExpression) else {
+            return nil
+        }
+        let token = String(haystack[match])
+        let digits = token.dropFirst()
+        guard digits.count >= 4 else { return nil }
+        let signChar = digits[digits.startIndex]
+        let tenthsStart = digits.index(digits.startIndex, offsetBy: 1)
+        let tenthsEnd = digits.index(tenthsStart, offsetBy: 3)
+        guard let tenths = Int(digits[tenthsStart..<tenthsEnd]) else { return nil }
+        let magnitude = Double(tenths) / 10.0
+        return signChar == "1" ? -magnitude : magnitude
+    }
+
+    /// Body group such as `20/12`, `M02/M05`, or `00/M01`. Zero is a valid temperature.
+    private static func bodyWholeCelsius(_ raw: String) -> Double? {
+        let body: String
+        if let range = raw.range(of: " RMK ") {
+            body = String(raw[..<range.lowerBound])
+        } else {
+            body = raw
+        }
+        guard let match = body.range(of: #"(?:^|\s)(M?\d{2})/(M?\d{2}|//)(?:\s|$)"#, options: .regularExpression) else {
+            return nil
+        }
+        let token = body[match].trimmingCharacters(in: .whitespacesAndNewlines)
+        let temperature = token.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        return parseSignedWholeCelsius(temperature)
+    }
+
+    private static func parseSignedWholeCelsius(_ token: String) -> Double? {
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.hasPrefix("M") {
+            guard let value = Double(trimmed.dropFirst()) else { return nil }
+            return -value
+        }
+        return Double(trimmed)
     }
 }
 
@@ -224,6 +381,7 @@ private struct ObservationProperties: Decodable {
     var windDirection: QuantityDTO?
     var relativeHumidity: QuantityDTO?
     var visibility: QuantityDTO?
+    var rawMessage: String?
 }
 
 private struct AlertsDocument: Decodable {

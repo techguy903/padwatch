@@ -9,7 +9,12 @@ public enum HomeStreamID {
 /// Compact top-bar launch-site readout. Wind is always miles per hour.
 public enum StarbaseReadout {
     /// Example: `74°F · SE 14 mph · Hwy 4 Open · 10 mi Vis`.
-    public static func topBarLine(conditions: StarbaseConditions, site: LaunchSite = .starbase) -> String {
+    /// Non-Starbase example: `67°F · N 16 mph · SLC-40 · No TFR · 10 mi Vis`.
+    public static func topBarLine(
+        conditions: StarbaseConditions,
+        site: LaunchSite = .starbase,
+        padName: String? = nil
+    ) -> String {
         var parts: [String] = []
         if let weather = conditions.surface.value {
             if let temperature = weather.temperatureFahrenheit {
@@ -21,13 +26,51 @@ public enum StarbaseReadout {
         } else if let wind = windReadout(surface: nil, upper: conditions.upperWinds.value) {
             parts.append(wind)
         }
-        if site.isStarbase, let access = conditions.beachAccess.value {
-            parts.append(access.roadLine)
+        if site.isStarbase {
+            if let access = conditions.beachAccess.value {
+                parts.append(access.roadLine)
+            }
+        } else {
+            parts.append(contentsOf: nonStarbasePadAndAirspace(conditions: conditions, site: site, padName: padName))
         }
         if let weather = conditions.surface.value, weather.visibilityMiles != nil {
             parts.append("\(weather.visibilityHeadline) Vis")
         }
         return parts.isEmpty ? "Launch weather conditions" : parts.joined(separator: " · ")
+    }
+
+    /// Compact pad plus TFR status. A missing or failed FAA feed shows the pad with no airspace claim.
+    public static func nonStarbasePadAndAirspace(
+        conditions: StarbaseConditions,
+        site: LaunchSite,
+        padName: String?
+    ) -> [String] {
+        let pad = compactPadName(padName, site: site)
+        guard !pad.isEmpty else { return [] }
+        guard tfrFeedSucceeded(conditions.airspace), let airspace = conditions.airspace.value else {
+            return [pad]
+        }
+        if airspace.activeCount == 0 {
+            return [pad, "No TFR"]
+        }
+        return [pad, "\(airspace.activeCount) TFR"]
+    }
+
+    public static func compactPadName(_ padName: String?, site: LaunchSite) -> String {
+        if let short = LaunchSiteResolver.shortPadName(padName) {
+            return short
+        }
+        return site.shortName
+    }
+
+    private static func tfrFeedSucceeded(_ snapshot: FeedSnapshot<AirspaceStatus>) -> Bool {
+        guard snapshot.value != nil else { return false }
+        switch snapshot.state {
+        case .fresh, .revalidated, .staleFallback:
+            return true
+        case .loading, .unavailable:
+            return false
+        }
     }
 
     /// Surface wind is already mph. Upper-air knots convert cleanly when surface wind is missing.
@@ -436,7 +479,7 @@ public struct HomeUpcomingItem: Equatable, Identifiable, Sendable {
 }
 
 public enum HomeUpcomingCopy {
-    /// `SPACEX · FRI JAN 8 · 5:02 PM`, `NASA+ · SAT JAN 9 · 8:45 PM`, or `SPACEX · TBD`.
+    /// `SPACEX · Friday, January 8 · 5:02 PM CST`, `NASA+ · Saturday, January 9 · 8:45 PM CST`, or `SPACEX · TBD`.
     public static func eyebrow(
         provider: String,
         net: Date?,
@@ -448,19 +491,19 @@ public enum HomeUpcomingCopy {
         return "\(label) · \(localWhen(net, timeZone: timeZone))"
     }
 
-    /// Viewer-local weekday, date, and clock such as `FRI JAN 8 · 5:02 PM`.
+    /// Viewer-local weekday, date, and clock such as `Friday, January 8 · 5:02 PM CST`.
     public static func localWhen(_ date: Date, timeZone: TimeZone) -> String {
         let weekday = DateFormatter()
         weekday.locale = Locale(identifier: "en_US_POSIX")
         weekday.timeZone = timeZone
-        weekday.dateFormat = "EEE MMM d"
+        weekday.dateFormat = "EEEE, MMMM d"
 
         let time = DateFormatter()
         time.locale = Locale(identifier: "en_US_POSIX")
         time.timeZone = timeZone
-        time.dateFormat = "h:mm a"
+        time.dateFormat = "h:mm a zzz"
 
-        return "\(weekday.string(from: date).uppercased()) · \(time.string(from: date))"
+        return "\(weekday.string(from: date)) · \(time.string(from: date))"
     }
 
     public static func items(

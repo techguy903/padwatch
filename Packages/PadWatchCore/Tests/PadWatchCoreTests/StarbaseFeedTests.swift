@@ -31,7 +31,11 @@ final class StarbaseFeedTests: XCTestCase {
         http.add(matching: "/stations/KBRO/observations/latest", body: Fixture.data(observation))
         http.add(url: NWSClient.alertsURL, body: Fixture.data(alerts))
 
-        let snapshot = await NWSClient(http: http, cache: MemoryResponseCache()).load()
+        let snapshot = await NWSClient(
+            http: http,
+            cache: MemoryResponseCache(),
+            now: { Fixture.date("2026-12-21T22:00:00Z") }
+        ).load()
         let weather = try XCTUnwrap(snapshot.value)
         XCTAssertEqual(snapshot.state, .revalidated)
         XCTAssertEqual(weather.stationID, "KBRO")
@@ -185,7 +189,23 @@ final class StarbaseFeedTests: XCTestCase {
         XCTAssertFalse(profile.upperLevels[2].line.contains("kt"))
         XCTAssertTrue(OpenMeteoClient.forecastURL.absoluteString.contains("latitude=25.997"))
         XCTAssertTrue(OpenMeteoClient.forecastURL.absoluteString.contains("longitude=-97.157"))
+        XCTAssertTrue(OpenMeteoClient.forecastURL.absoluteString.contains("temperature_2m"))
+        XCTAssertTrue(OpenMeteoClient.forecastURL.absoluteString.contains("visibility"))
+        XCTAssertNil(profile.surfaceTemperatureCelsius)
+        XCTAssertNil(profile.surfaceVisibilityMeters)
         XCTAssertNotNil(profile.observedAt)
+    }
+
+    func testOpenMeteoParsesSurfaceTemperatureAndVisibility() async throws {
+        let body = """
+        {"current":{"time":"2026-12-21T16:15","temperature_2m":19.4,"visibility":16093.44,"wind_speed_10m":5.6,"wind_direction_10m":104,"wind_gusts_10m":6.0}}
+        """
+        let http = StubHTTP()
+        http.add(url: OpenMeteoClient.forecastURL, body: Fixture.data(body))
+        let snapshot = await OpenMeteoClient(http: http, cache: MemoryResponseCache()).load()
+        let profile = try XCTUnwrap(snapshot.value)
+        XCTAssertEqual(profile.surfaceTemperatureCelsius ?? -999, 19.4, accuracy: 0.01)
+        XCTAssertEqual(profile.surfaceVisibilityMeters ?? 0, 16093.44, accuracy: 0.01)
     }
 
     func testBeachParserIgnoresOfficeClosureAndReadsRoadStatus() {
@@ -371,8 +391,9 @@ final class StarbaseFeedTests: XCTestCase {
             airspace: TFRClient(http: airHTTP, cache: MemoryResponseCache(), now: { now })
         )
         let conditions = await client.load()
-        XCTAssertEqual(conditions.surface.state, .unavailable)
-        XCTAssertNil(conditions.surface.value)
+        XCTAssertEqual(conditions.surface.state, .revalidated)
+        XCTAssertEqual(conditions.surface.value?.stationID, "Open-Meteo")
+        XCTAssertEqual(conditions.surface.value?.windSpeedMPH ?? 0, Units.milesPerHour(fromKnots: 4), accuracy: 0.01)
         XCTAssertEqual(conditions.upperWinds.state, .revalidated)
         XCTAssertEqual(conditions.upperWinds.value?.surfaceSpeedKnots, 4)
         XCTAssertEqual(conditions.beachAccess.state, .staleFallback)
