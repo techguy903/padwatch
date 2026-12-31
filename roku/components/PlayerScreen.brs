@@ -236,8 +236,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
     else if key = "OK"
         togglePlayPause()
         return true
+    else if key = "left" or key = "right"
+        return true
     end if
-    return true
+    ' Leave options (*) and replay for the Roku system Closed Captions / Instant Replay handlers.
+    return false
 end function
 
 sub togglePlayPause()
@@ -276,7 +279,7 @@ function handleSwitcherKey(key as string) as boolean
         closeOverlays()
         return true
     end if
-    return true
+    return false
 end function
 
 function handleHudKey(key as string) as boolean
@@ -293,7 +296,7 @@ function handleHudKey(key as string) as boolean
         closeOverlays()
         return true
     end if
-    return true
+    return false
 end function
 
 function handleSlateKey(key as string) as boolean
@@ -319,7 +322,7 @@ function handleSlateKey(key as string) as boolean
         openHud()
         return true
     end if
-    return true
+    return false
 end function
 
 sub openSwitcher()
@@ -367,20 +370,21 @@ sub onHintTimeout()
 end sub
 
 sub applyPlayerFocus()
-    m.top.findNode("slateSwitchFocus").color = "0x00000000"
-    m.top.findNode("slateHomeFocus").color = "0x00000000"
-    m.top.findNode("switch0Focus").color = "0x00000000"
-    m.top.findNode("switch1Focus").color = "0x00000000"
-    m.top.findNode("pinFocus").color = "0x00000000"
+    style = HomeFocusStyle()
+    m.top.findNode("slateSwitchBg").uri = style.pillIdle
+    m.top.findNode("slateHomeBg").uri = style.pillIdle
+    m.top.findNode("switch0Bg").uri = style.cardIdle
+    m.top.findNode("switch1Bg").uri = style.cardIdle
+    m.top.findNode("pinBg").uri = style.pillIdle
     if m.overlay = "switcher"
-        m.top.findNode("switch" + m.switchIndex.ToStr() + "Focus").color = "0x38BDF866"
+        m.top.findNode("switch" + m.switchIndex.ToStr() + "Bg").uri = style.cardFocus
     else if m.overlay = "hud"
-        m.top.findNode("pinFocus").color = "0x38BDF866"
+        m.top.findNode("pinBg").uri = style.pillFocus
     else if m.top.findNode("slate").visible
         if m.slateFocus = "switch"
-            m.top.findNode("slateSwitchFocus").color = "0x38BDF866"
+            m.top.findNode("slateSwitchBg").uri = style.pillFocus
         else
-            m.top.findNode("slateHomeFocus").color = "0x38BDF866"
+            m.top.findNode("slateHomeBg").uri = style.pillFocus
         end if
     end if
 end sub

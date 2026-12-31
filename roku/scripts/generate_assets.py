@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -117,9 +118,81 @@ def make_brand_mark() -> Image.Image:
     return square
 
 
+def _rounded_panel(
+    size: tuple[int, int],
+    radius: int,
+    fill: tuple[int, int, int, int],
+    border: tuple[int, int, int, int],
+    border_width: int = 2,
+) -> Image.Image:
+    scale = 4
+    canvas = Image.new("RGBA", (size[0] * scale, size[1] * scale), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle(
+        [0, 0, size[0] * scale - 1, size[1] * scale - 1],
+        radius=radius * scale,
+        fill=fill,
+        outline=border,
+        width=border_width * scale,
+    )
+    return canvas.resize(size, Image.Resampling.LANCZOS)
+
+
+def make_nine_patch(inner: Image.Image, stretch_inset: int, content_inset: int) -> Image.Image:
+    width, height = inner.size
+    canvas = Image.new("RGBA", (width + 2, height + 2), (0, 0, 0, 0))
+    canvas.paste(inner, (1, 1))
+    pixels = canvas.load()
+    black = (0, 0, 0, 255)
+    for x in range(1 + stretch_inset, width + 1 - stretch_inset):
+        pixels[x, 0] = black
+    for y in range(1 + stretch_inset, height + 1 - stretch_inset):
+        pixels[0, y] = black
+    for x in range(1 + content_inset, width + 1 - content_inset):
+        pixels[x, height + 1] = black
+    for y in range(1 + content_inset, height + 1 - content_inset):
+        pixels[width + 1, y] = black
+    return canvas
+
+
+def write_ui_chrome() -> None:
+    IMAGES.mkdir(parents=True, exist_ok=True)
+    panels = {
+        "card-panel.9.png": _rounded_panel((64, 64), 16, (11, 18, 32, 214), (255, 255, 255, 46)),
+        "card-focus.9.png": _rounded_panel((64, 64), 16, (20, 50, 74, 235), (56, 189, 248, 255)),
+        "pill-panel.9.png": _rounded_panel((72, 48), 24, (10, 15, 26, 214), (255, 255, 255, 46)),
+        "pill-focus.9.png": _rounded_panel((72, 48), 24, (20, 50, 74, 235), (56, 189, 248, 255)),
+        "modal-panel.9.png": _rounded_panel((80, 80), 20, (11, 18, 32, 255), (56, 189, 248, 255)),
+    }
+    insets = {
+        "card-panel.9.png": (18, 16),
+        "card-focus.9.png": (18, 16),
+        "pill-panel.9.png": (24, 12),
+        "pill-focus.9.png": (24, 12),
+        "modal-panel.9.png": (22, 20),
+    }
+    for name, inner in panels.items():
+        stretch, content = insets[name]
+        make_nine_patch(inner, stretch, content).save(IMAGES / name, optimize=True)
+
+    master = IMAGES / "brand-mark.png"
+    if master.exists():
+        mark = Image.open(master).convert("RGBA")
+        mark.resize((60, 60), Image.Resampling.LANCZOS).save(IMAGES / "brand-mark-60.png", optimize=True)
+
+
 def main() -> None:
     IMAGES.mkdir(parents=True, exist_ok=True)
     STORE.mkdir(parents=True, exist_ok=True)
+    if "--chrome-only" in sys.argv:
+        write_ui_chrome()
+        print("Wrote Roku UI chrome:")
+        for path in sorted(IMAGES.glob("*.9.png")):
+            print(f"  {path.relative_to(ROOT)} {path.stat().st_size} bytes")
+        mark = IMAGES / "brand-mark-60.png"
+        if mark.exists():
+            print(f"  {mark.relative_to(ROOT)} {mark.stat().st_size} bytes")
+        return
 
     icon = crop_nonblack(Image.open(ICON), pad=40)
     brand = make_brand_mark()
@@ -135,6 +208,7 @@ def main() -> None:
     backdrop = Image.open(BACKDROP).convert("RGB")
     backdrop = backdrop.resize((1920, 1080), Image.Resampling.LANCZOS)
     backdrop.save(IMAGES / "pad2-midnight-fhd.jpg", quality=86, optimize=True, progressive=True)
+    write_ui_chrome()
 
     print("Wrote Roku graphics:")
     for path in sorted(IMAGES.iterdir()):

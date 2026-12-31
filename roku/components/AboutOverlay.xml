@@ -7,8 +7,7 @@
   <script type="text/brightscript" uri="pkg:/components/AboutOverlay.brs" />
   <children>
     <Rectangle id="aboutScrim" width="1920" height="1080" color="0x000000CC" opacity="0.80" />
-    <Rectangle id="aboutBorder" translation="[338, 118]" width="1244" height="844" color="0x475569FF" opacity="1.0" />
-    <Rectangle id="aboutCard" translation="[340, 120]" width="1240" height="840" color="0x0B1220FF" opacity="1.0" />
+    <Poster id="aboutCard" uri="pkg:/images/modal-panel.9.png" translation="[340, 120]" width="1240" height="840" />
 
     <LayoutGroup id="aboutCopy" translation="[380, 148]" itemSpacings="[16, 16, 16, 20]">
       <Label id="aboutTitle" text="About" width="1160" height="50" color="0xF0F0FAFF">
@@ -27,7 +26,7 @@
 
     <Rectangle id="aboutDivider" translation="[380, 506]" width="1160" height="2" color="0xFFFFFF2E" />
     <Rectangle id="qrPlate" translation="[380, 528]" width="112" height="112" color="0xFFFFFFFF" />
-    <Poster id="supportQR" uri="pkg:/images/support-qr.png" translation="[388, 536]" width="96" height="96" loadDisplayMode="scaleToFit" />
+    <Poster id="supportQR" uri="pkg:/images/support-qr.png" translation="[388, 536]" width="96" height="96" loadWidth="96" loadHeight="96" loadDisplayMode="scaleToFit" />
     <Label id="supportTitle" text="Support &amp; Feedback" translation="[516, 532]" width="1040" height="28" color="0xF0F0FAFF">
       <Font role="font" uri="font:SmallBoldSystemFont" size="22" />
     </Label>
@@ -40,7 +39,7 @@
     <Label id="siteURL" text="Website: https://liftoff.alexraybeard.com" translation="[516, 628]" width="1040" height="26" color="0xF0F0FAFF">
       <Font role="font" uri="font:SmallSystemFont" size="20" />
     </Label>
-    <Label id="aboutFooter" text="Press Back to return Home" translation="[380, 900]" width="1160" height="28" color="0x71767BFF">
+    <Label id="aboutFooter" text="Press Back to return Home" translation="[380, 900]" width="1160" height="28" color="0xCBD5E1FF">
       <Font role="font" uri="font:SmallSystemFont" size="20" />
     </Label>
   </children>

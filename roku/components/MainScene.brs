@@ -36,6 +36,8 @@ sub init()
     m.airspaceState = "loading"
     m.playerOrigin = "watchLive"
     m.countdownLine = "T- --:--:--"
+    m.launchComplete = false
+    m.pendingDeepLink = invalid
 
     m.home.observeField("selectedAction", "onHomeAction")
     m.player.observeField("playerEvent", "onPlayerEvent")
@@ -68,6 +70,68 @@ sub init()
     m.top.findNode("countdownTimer").control = "start"
     m.top.findNode("catalogTimer").control = "start"
     m.top.findNode("conditionsTimer").control = "start"
+    signalLaunchComplete()
+    if m.top.launchArgs <> invalid
+        handleDeepLink(m.top.launchArgs)
+    else if m.pendingDeepLink <> invalid
+        handleDeepLink(m.pendingDeepLink)
+    end if
+end sub
+
+sub signalLaunchComplete()
+    if m.launchComplete = true then return
+    m.top.signalBeacon("AppLaunchComplete")
+    m.launchComplete = true
+end sub
+
+sub onLaunchArgs()
+    if m.home = invalid
+        m.pendingDeepLink = m.top.launchArgs
+        return
+    end if
+    handleDeepLink(m.top.launchArgs)
+end sub
+
+function handleDeepLink(info as object) as boolean
+    if info = invalid then return false
+    contentId = LCase(SafeString(info.contentId).Trim())
+    mediaType = LCase(SafeString(info.mediaType).Trim())
+    if contentId = "" and mediaType = "" then return false
+
+    if m.about.visible
+        m.about.visible = false
+        m.about.closed = false
+    end if
+    if m.standby.visible
+        m.standby.visible = false
+        m.standby.choice = ""
+    end if
+    if m.player.visible
+        closePlayer()
+    end if
+
+    if contentId = "nasa-plus" or contentId = "nasa+"
+        openDeepLinkStream(LiftoffConfig().nasaPlusID)
+        return true
+    else if contentId = "launch-broadcast" or contentId = "spacex"
+        openDeepLinkStream(LiftoffConfig().launchBroadcastID)
+        return true
+    else if mediaType = "live"
+        m.home.selectedAction = { type: "watchLive", focusId: "watchLive" }
+        return true
+    end if
+
+    restoreHomeFocus()
+    return false
+end function
+
+sub openDeepLinkStream(streamId as string)
+    stream = FindStream(m.streams, streamId)
+    if stream <> invalid and stream.badge = "LIVE" and PlayableURL(stream) <> invalid
+        openPlayer(streamId)
+    else
+        showStandby()
+    end if
 end sub
 
 sub startTask(task as object, force as boolean)

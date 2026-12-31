@@ -42,6 +42,11 @@ function HomeFocusStyle() as object
         focusFill: "0x14324AE6"
         idleWash: "0x00000000"
         focusWash: "0x38BDF840"
+        cardIdle: "pkg:/images/card-panel.9.png"
+        cardFocus: "pkg:/images/card-focus.9.png"
+        pillIdle: "pkg:/images/pill-panel.9.png"
+        pillFocus: "pkg:/images/pill-focus.9.png"
+        modal: "pkg:/images/modal-panel.9.png"
     }
 end function
 

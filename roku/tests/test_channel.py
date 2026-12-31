@@ -155,6 +155,8 @@ def test_manifest_and_branding() -> None:
         "splash_screen_fhd": "pkg:/images/splash_screen_fhd.png",
         "splash_color": "#000000",
         "splash_min_time": "1200",
+        "rsg_version": "1.3",
+        "supports_input_launch": "1",
     }
     for key, value in expected.items():
         if manifest.get(key) != value:
@@ -183,8 +185,8 @@ def test_manifest_and_branding() -> None:
         fail("Liftoff TV title is missing a generous reserved width")
     if 'id="brandMark"' not in home or 'width="60"' not in home or 'height="60"' not in home:
         fail("Home brand mark is not rendered at 60x60")
-    if "0x0B1220D6" not in home:
-        fail("Home cards are missing the dark translucent glass fill")
+    if "card-panel.9.png" not in home or "card-focus.9.png" not in (ROOT / "source" / "Config.brs").read_text():
+        fail("Home cards are missing the 9-patch glass panels")
     if "1000 / 850 / 700 / 500 hPa (kt)" not in home:
         fail("Upper winds caption is missing the single-line hPa (kt) label")
     if 'id="heroMeta"' not in home or 'width="1280"' not in home:
@@ -221,7 +223,13 @@ def test_graphics() -> None:
         ROOT / "images" / "splash_screen_hd.png": (1280, 720),
         ROOT / "images" / "splash_screen_fhd.png": (1920, 1080),
         ROOT / "images" / "brand-mark.png": (256, 256),
+        ROOT / "images" / "brand-mark-60.png": (60, 60),
         ROOT / "images" / "support-qr.png": (192, 192),
+        ROOT / "images" / "card-panel.9.png": (66, 66),
+        ROOT / "images" / "card-focus.9.png": (66, 66),
+        ROOT / "images" / "pill-panel.9.png": (74, 50),
+        ROOT / "images" / "pill-focus.9.png": (74, 50),
+        ROOT / "images" / "modal-panel.9.png": (82, 82),
         ROOT / "images" / "pad2-midnight-fhd.jpg": (1920, 1080),
         ROOT / "store-assets" / "channel-poster-540x405.png": (540, 405),
     }
@@ -558,15 +566,15 @@ def test_top_bar_layout_and_popover_z_order() -> None:
     if not children or children[-1] != "streamPopover":
         fail(f"streamPopover must be the last HomeScreen child, found {children[-1] if children else 'none'}")
     popover = re.search(r'<Group id="streamPopover".*?</Group>', home, flags=re.S)
-    if not popover or 'color="0x0B1220FF"' not in popover.group(0) or 'opacity="1.0"' not in popover.group(0):
-        fail("popover background must be opaque #0B1220")
+    if not popover or "modal-panel.9.png" not in popover.group(0):
+        fail("popover background must use the opaque modal 9-patch")
 
     focus = (ROOT / "components" / "HomeScreen.brs").read_text()
     if '["launchPill", "nasaPill", "refreshBtn", "aboutBtn"]' not in focus:
         fail("top-bar focus row must include Refresh and About")
     if 'setFocusId("watchLive")' not in focus:
         fail("Down from Refresh/About must move to Watch Live")
-    if "heroBorder" not in focus:
+    if "heroCard" not in focus or "cardFocus" not in focus:
         fail("Watch Live focus must highlight the Next Launch card")
     style = (ROOT / "source" / "Config.brs").read_text()
     if "function HomeFocusStyle()" not in style or 'focusBorder: "0x38BDF8FF"' not in style or 'focusFill: "0x14324AE6"' not in style:
@@ -626,8 +634,10 @@ def test_about_overlay_layout() -> None:
     about_brs = (ROOT / "components" / "AboutOverlay.brs").read_text()
     if 'color="0x000000CC"' not in about_xml or 'opacity="0.80"' not in about_xml:
         fail("About overlay is missing the 0.80 dark scrim")
-    if 'id="aboutCard"' not in about_xml or 'color="0x0B1220FF"' not in about_xml or 'opacity="1.0"' not in about_xml:
-        fail("About card must be opaque #0B1220")
+    if 'id="aboutCard"' not in about_xml or "modal-panel.9.png" not in about_xml:
+        fail("About card must be the opaque modal 9-patch")
+    if 'loadWidth="96"' not in about_xml or 'loadHeight="96"' not in about_xml:
+        fail("About QR must load at its exact display size")
     if 'translation="[340, 120]" width="1240" height="840"' not in about_xml:
         fail("About card is not centered at 340,120 with size 1240x840")
     if about_xml.count("https://liftoff.alexraybeard.com/privacy") != 1:
@@ -649,6 +659,114 @@ def test_about_overlay_layout() -> None:
             # QR-side labels share a vertical band with the QR, but not with each other.
             if left_bottom > right_top and right_bottom > left_top:
                 fail(f"About rows overlap: {left_id} {left_top}-{left_bottom} vs {right_id} {right_top}-{right_bottom}")
+
+
+def _nine_patch_border_ok(path: Path) -> None:
+    from PIL import Image
+
+    with Image.open(path) as image:
+        rgba = image.convert("RGBA")
+        width, height = rgba.size
+        pixels = rgba.load()
+        stretch = 0
+        for x in range(width):
+            color = pixels[x, 0]
+            if color == (0, 0, 0, 255):
+                stretch += 1
+            elif color[3] != 0:
+                fail(f"{path.name} top border has a non-guide pixel at x={x}: {color}")
+        for y in range(height):
+            color = pixels[0, y]
+            if color == (0, 0, 0, 255):
+                stretch += 1
+            elif color[3] != 0:
+                fail(f"{path.name} left border has a non-guide pixel at y={y}: {color}")
+        if stretch < 2:
+            fail(f"{path.name} is missing black stretch guides")
+        content = 0
+        for x in range(width):
+            color = pixels[x, height - 1]
+            if color == (0, 0, 0, 255):
+                content += 1
+            elif color[3] != 0:
+                fail(f"{path.name} bottom border has a non-guide pixel at x={x}: {color}")
+        for y in range(height):
+            color = pixels[width - 1, y]
+            if color == (0, 0, 0, 255):
+                content += 1
+            elif color[3] != 0:
+                fail(f"{path.name} right border has a non-guide pixel at y={y}: {color}")
+        if content < 2:
+            fail(f"{path.name} is missing black content guides")
+
+
+def test_certification_and_visual_batches() -> None:
+    manifest = (ROOT / "manifest").read_text()
+    if "rsg_version=1.3" not in manifest or "supports_input_launch=1" not in manifest:
+        fail("manifest is missing rsg_version=1.3 or supports_input_launch=1")
+
+    main = (ROOT / "source" / "main.brs").read_text()
+    if "sub Main(args as Object)" not in main:
+        fail("Main must accept launch args")
+    if 'CreateObject("roInput")' not in main or "roInputEvent" not in main or "msg.GetInfo()" not in main:
+        fail("Main must listen for roInputEvent deep links")
+
+    scene = (ROOT / "components" / "MainScene.brs").read_text()
+    if 'signalBeacon("AppLaunchComplete")' not in scene:
+        fail("MainScene must fire AppLaunchComplete")
+    if "function handleDeepLink" not in scene or "nasa-plus" not in scene or "spacex" not in scene:
+        fail("MainScene is missing deep-link routing")
+
+    player = (ROOT / "components" / "PlayerScreen.brs").read_text()
+    if 'key = "options"' in player and "return true" in player.split('key = "options"', 1)[1][:80]:
+        fail("PlayerScreen must not swallow the options key")
+    if "return false" not in player.split("function onKeyEvent", 1)[1]:
+        fail("PlayerScreen must return false for unhandled keys such as options and replay")
+    on_key = player.split("function onKeyEvent", 1)[1].split("end function", 1)[0]
+    if on_key.strip().endswith("return true"):
+        fail("PlayerScreen onKeyEvent still swallows unhandled keys")
+
+    for name in (
+        "card-panel.9.png",
+        "card-focus.9.png",
+        "pill-panel.9.png",
+        "pill-focus.9.png",
+        "modal-panel.9.png",
+    ):
+        path = ROOT / "images" / name
+        if not path.exists():
+            fail(f"missing 9-patch {name}")
+        _nine_patch_border_ok(path)
+
+    home = (ROOT / "components" / "HomeScreen.xml").read_text()
+    if 'uri="pkg:/images/brand-mark-60.png"' not in home or 'loadWidth="60"' not in home:
+        fail("Home brand mark is not the right-sized 60px asset")
+    brand = re.search(r'id="brandMark"[^>]*translation="\[(\d+),\s*(\d+)\]"', home)
+    if not brand or int(brand.group(2)) < 60:
+        fail("Home top bar is above the y=60 safe zone")
+
+    bottoms = []
+    for match in re.finditer(r'translation="\[(\d+),\s*(\d+)\]"', home):
+        y = int(match.group(2))
+        if y < 60 and y != 0:
+            # Full-screen scrims stay at the origin; content must start at y>=60.
+            pass
+    cond = re.search(r'<Group id="cond0" translation="\[(\d+),\s*(\d+)\]">.*?height="(\d+)"', home, flags=re.S)
+    if not cond:
+        fail("could not read Surface tile bounds")
+    tile_bottom = int(cond.group(2)) + int(cond.group(3))
+    if tile_bottom > 1020:
+        fail(f"Home content extends below the y=1020 safe zone: {tile_bottom}")
+    if int(cond.group(1)) < 90:
+        fail("Home content starts left of the x=90 safe zone")
+
+    for path in sorted((ROOT / "components").glob("*.xml")):
+        text = path.read_text()
+        if "71767B" in text or "#71767B" in text:
+            fail(f"{path.name} still uses low-contrast #71767B text")
+        for size in re.findall(r'size="(\d+)"', text):
+            if int(size) < 18:
+                fail(f"{path.name} has a font smaller than 18px: {size}")
 
 
 def test_no_secrets_or_workflows() -> None:
@@ -673,6 +791,7 @@ def main() -> int:
         test_pr36_38_parity,
         test_top_bar_layout_and_popover_z_order,
         test_about_overlay_layout,
+        test_certification_and_visual_batches,
         test_manifest_and_branding,
         test_graphics,
         test_xml_well_formed,

@@ -332,32 +332,6 @@ end function
 sub applyFocus()
     current = m.focusIds[m.focusIndex]
     style = HomeFocusStyle()
-    rings = {
-        launchPill: "launchPillFocus"
-        nasaPill: "nasaPillFocus"
-        refreshBtn: "refreshFocus"
-        aboutBtn: "aboutFocus"
-        watchLive: "watchLiveFocus"
-        upcoming0: "upcoming0Focus"
-        upcoming1: "upcoming1Focus"
-        cond0: "cond0Focus"
-        cond1: "cond1Focus"
-        cond2: "cond2Focus"
-        cond3: "cond3Focus"
-    }
-    borders = {
-        launchPill: "launchPillBorder"
-        nasaPill: "nasaPillBorder"
-        refreshBtn: "refreshBorder"
-        aboutBtn: "aboutBorder"
-        watchLive: "watchLiveBorder"
-        upcoming0: "upcoming0Border"
-        upcoming1: "upcoming1Border"
-        cond0: "cond0Border"
-        cond1: "cond1Border"
-        cond2: "cond2Border"
-        cond3: "cond3Border"
-    }
     fills = {
         launchPill: "launchPillBg"
         nasaPill: "nasaPillBg"
@@ -371,70 +345,39 @@ sub applyFocus()
         cond2: "cond2Bg"
         cond3: "cond3Bg"
     }
-    idleFills = {
-        launchPill: style.idleControlFill
-        nasaPill: style.idleControlFill
-        refreshBtn: style.idleControlFill
-        aboutBtn: style.idleControlFill
-        watchLive: style.idleControlFill
-        upcoming0: style.idleCardFill
-        upcoming1: style.idleCardFill
-        cond0: style.idleCardFill
-        cond1: style.idleCardFill
-        cond2: style.idleCardFill
-        cond3: style.idleCardFill
+    pillIds = {
+        launchPill: true
+        nasaPill: true
+        refreshBtn: true
+        aboutBtn: true
+        watchLive: true
     }
-    for each id in rings
-        focused = (id = current)
-        wash = m.top.findNode(rings[id])
-        if wash <> invalid
-            if focused
-                wash.color = style.focusWash
-            else
-                wash.color = style.idleWash
-            end if
-        end if
-        border = m.top.findNode(borders[id])
-        if border <> invalid
-            if focused
-                border.color = style.focusBorder
-            else
-                border.color = style.idleBorder
-            end if
-        end if
+    for each id in fills
         fill = m.top.findNode(fills[id])
         if fill <> invalid
-            if focused
-                fill.color = style.focusFill
+            focused = (id = current)
+            if pillIds[id] = true
+                if focused
+                    fill.uri = style.pillFocus
+                else
+                    fill.uri = style.pillIdle
+                end if
             else
-                fill.color = idleFills[id]
+                if focused
+                    fill.uri = style.cardFocus
+                else
+                    fill.uri = style.cardIdle
+                end if
             end if
         end if
     end for
 
-    heroFocused = (current = "watchLive")
-    heroBorder = m.top.findNode("heroBorder")
     heroCard = m.top.findNode("heroCard")
-    heroFocus = m.top.findNode("heroFocus")
-    if heroBorder <> invalid
-        if heroFocused
-            heroBorder.color = style.focusBorder
-        else
-            heroBorder.color = style.idleBorder
-        end if
-    end if
     if heroCard <> invalid
-        if heroFocused
-            heroCard.color = style.focusFill
+        if current = "watchLive"
+            heroCard.uri = style.cardFocus
         else
-            heroCard.color = style.idleCardFill
-        end if
-    end if
-    if heroFocus <> invalid
-        if heroFocused
-            heroFocus.color = style.focusWash
-        else
-            heroFocus.color = style.idleWash
+            heroCard.uri = style.cardIdle
         end if
     end if
 end sub
@@ -451,11 +394,11 @@ sub updatePopovers(data as object)
     if current = "launchPill"
         stream = FindStream(data.streams, LiftoffConfig().launchBroadcastID)
         preview = LaunchBroadcastPreview(stream, data.hero)
-        popover.translation = [388, 100]
+        popover.translation = [388, 122]
     else
         stream = FindStream(data.streams, LiftoffConfig().nasaPlusID)
         preview = NASAPlusPreview(stream, data.nasaEvents, data.nasaNowPlayingTitle)
-        popover.translation = [580, 100]
+        popover.translation = [580, 122]
     end if
     status = "STANDBY"
     if preview.isLive = true then status = "LIVE"

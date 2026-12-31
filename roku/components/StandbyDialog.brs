@@ -51,11 +51,14 @@ function onKeyEvent(key as string, press as boolean) as boolean
 end function
 
 sub applyFocus()
+    style = HomeFocusStyle()
+    watchBg = m.top.findNode("watchNasaBg")
+    backBg = m.top.findNode("backBg")
     if m.focus = "watch" and m.top.nasaLive
-        m.top.findNode("watchNasaFocus").color = "0x38BDF866"
-        m.top.findNode("backFocus").color = "0x00000000"
+        if watchBg <> invalid then watchBg.uri = style.pillFocus
+        if backBg <> invalid then backBg.uri = style.pillIdle
     else
-        m.top.findNode("watchNasaFocus").color = "0x00000000"
-        m.top.findNode("backFocus").color = "0x38BDF866"
+        if watchBg <> invalid then watchBg.uri = style.pillIdle
+        if backBg <> invalid then backBg.uri = style.pillFocus
     end if
 end sub

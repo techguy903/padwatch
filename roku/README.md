@@ -67,6 +67,7 @@ Developer mode sideloading is for hardware testing. Channel Store submission use
 - Confirm the top bar stays inside the FHD title-safe zone, pills show only the status dot plus SpaceX / NASA+, and LIVE/STANDBY appears in the popover.
 - Confirm About is opaque, centered, and that support/privacy/website lines do not overlap.
 - Confirm every focused card and pill uses the same sky-blue liquid-glass highlight, and that Surface alerts wrap as `Alert: Rip Current`.
+- Confirm the Home layout sits inside the FHD safe zone, `*` opens Closed Captions during playback, and deep links for `nasa-plus` / `spacex` open the matching stream or standby dialog.
 - Confirm beach status reads both `Boca Chica Beach is open.` and the older `currently open` / `currently closed` wording.
 - Confirm a Cape or Vandenberg hero switches Launch Weather Conditions off Starbase beach/road and onto pad/airspace.
 - Confirm About shows the live support QR and `https://liftoff.alexraybeard.com/support`.
