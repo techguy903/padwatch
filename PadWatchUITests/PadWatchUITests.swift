@@ -51,6 +51,11 @@ final class PadWatchUITests: XCTestCase {
         let conditionsHeading = app.descendants(matching: .any)["home.conditionsHeading"]
         XCTAssertTrue(conditionsHeading.waitForExistence(timeout: 3))
         XCTAssertTrue(conditionsHeading.isHittable)
+        XCTAssertTrue(
+            conditionsHeading.label.contains("Launch Weather Conditions"),
+            conditionsHeading.label
+        )
+        XCTAssertFalse(conditionsHeading.label.contains("Starbase Conditions"))
         XCTAssertTrue(app.staticTexts["Upcoming Launches"].exists)
         let upcomingCards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "home.upcoming."))
         XCTAssertGreaterThanOrEqual(upcomingCards.count, 1)

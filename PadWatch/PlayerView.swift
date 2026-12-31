@@ -231,7 +231,7 @@ struct PlayerView: View {
         VStack {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("Starbase Launch HUD")
+                    Text("Launch HUD")
                         .font(.title2.weight(.bold))
                         .foregroundStyle(Theme.primaryText)
                     Spacer()
@@ -248,7 +248,15 @@ struct PlayerView: View {
                 HStack(spacing: 16) {
                     hudFact("Surface", model.conditions.surface.value?.temperatureLine ?? "Unavailable", model.conditions.surface)
                     hudFact("Winds", model.conditions.upperWinds.value?.surfaceLine ?? "Unavailable", model.conditions.upperWinds)
-                    hudFact("Beach", model.conditions.beachAccess.value?.summaryLine ?? "Unavailable", model.conditions.beachAccess)
+                    if model.launchSite.isStarbase {
+                        hudFact("Beach", model.conditions.beachAccess.value?.summaryLine ?? "Unavailable", model.conditions.beachAccess)
+                    } else {
+                        hudFact(
+                            "Pad",
+                            LaunchSiteResolver.shortPadName(model.hero?.pad) ?? model.launchSite.displayName,
+                            model.conditions.airspace
+                        )
+                    }
                     hudFact("Airspace", model.conditions.airspace.value?.summary ?? "Unavailable", model.conditions.airspace)
                 }
             }
@@ -354,9 +362,13 @@ struct PlayerView: View {
     private var miniLine: String {
         let temp = model.conditions.surface.value?.temperatureLine ?? "Surface —"
         let wind = model.conditions.upperWinds.value?.surfaceLine ?? "Wind —"
-        let beach = model.conditions.beachAccess.value?.beach.label ?? "Beach —"
         let air = model.conditions.airspace.value?.summary ?? "Airspace —"
-        return "\(temp)  ·  \(wind)  ·  Beach \(beach)  ·  \(air)"
+        if model.launchSite.isStarbase {
+            let beach = model.conditions.beachAccess.value?.beach.label ?? "Beach —"
+            return "\(temp)  ·  \(wind)  ·  Beach \(beach)  ·  \(air)"
+        }
+        let pad = LaunchSiteResolver.shortPadName(model.hero?.pad) ?? model.launchSite.shortName
+        return "\(temp)  ·  \(wind)  ·  \(pad)  ·  \(air)"
     }
 
     private func hudFact<Value: Equatable & Sendable>(_ title: String, _ value: String, _ snapshot: FeedSnapshot<Value>) -> some View {

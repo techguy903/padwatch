@@ -6,10 +6,10 @@ public enum HomeStreamID {
     public static let nasaPlus = "nasa-plus"
 }
 
-/// Compact top-bar Starbase readout. Wind is always miles per hour.
+/// Compact top-bar launch-site readout. Wind is always miles per hour.
 public enum StarbaseReadout {
     /// Example: `74°F · SE 14 mph · Hwy 4 Open · 10 mi Vis`.
-    public static func topBarLine(conditions: StarbaseConditions) -> String {
+    public static func topBarLine(conditions: StarbaseConditions, site: LaunchSite = .starbase) -> String {
         var parts: [String] = []
         if let weather = conditions.surface.value {
             if let temperature = weather.temperatureFahrenheit {
@@ -21,13 +21,13 @@ public enum StarbaseReadout {
         } else if let wind = windReadout(surface: nil, upper: conditions.upperWinds.value) {
             parts.append(wind)
         }
-        if let access = conditions.beachAccess.value {
+        if site.isStarbase, let access = conditions.beachAccess.value {
             parts.append(access.roadLine)
         }
         if let weather = conditions.surface.value, weather.visibilityMiles != nil {
             parts.append("\(weather.visibilityHeadline) Vis")
         }
-        return parts.isEmpty ? "Starbase conditions" : parts.joined(separator: " · ")
+        return parts.isEmpty ? "Launch weather conditions" : parts.joined(separator: " · ")
     }
 
     /// Surface wind is already mph. Upper-air knots convert cleanly when surface wind is missing.

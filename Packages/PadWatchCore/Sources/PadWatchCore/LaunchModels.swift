@@ -58,6 +58,10 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
     public var orbit: String?
     public var pad: String?
     public var location: String?
+    /// Launch Library pad latitude. Missing on older cached schedules.
+    public var padLatitude: Double?
+    /// Launch Library pad longitude. Missing on older cached schedules.
+    public var padLongitude: Double?
     public var net: Date?
     public var windowStart: Date?
     public var windowEnd: Date?
@@ -83,6 +87,8 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         orbit: String? = nil,
         pad: String? = nil,
         location: String? = nil,
+        padLatitude: Double? = nil,
+        padLongitude: Double? = nil,
         net: Date? = nil,
         windowStart: Date? = nil,
         windowEnd: Date? = nil,
@@ -103,6 +109,8 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         self.orbit = orbit
         self.pad = pad
         self.location = location
+        self.padLatitude = padLatitude
+        self.padLongitude = padLongitude
         self.net = net
         self.windowStart = windowStart
         self.windowEnd = windowEnd
@@ -130,6 +138,7 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, provider, providerID, vehicle, mission, missionDescription, missionType, orbit, pad, location
+        case padLatitude, padLongitude
         case net, windowStart, windowEnd, status
         case webcastExpected, webcastHLSURL, webcastBroadcastID, webcastStreamLive
     }
@@ -147,6 +156,8 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         orbit = try container.decodeIfPresent(String.self, forKey: .orbit)
         pad = try container.decodeIfPresent(String.self, forKey: .pad)
         location = try container.decodeIfPresent(String.self, forKey: .location)
+        padLatitude = try container.decodeIfPresent(Double.self, forKey: .padLatitude)
+        padLongitude = try container.decodeIfPresent(Double.self, forKey: .padLongitude)
         net = try container.decodeIfPresent(Date.self, forKey: .net)
         windowStart = try container.decodeIfPresent(Date.self, forKey: .windowStart)
         windowEnd = try container.decodeIfPresent(Date.self, forKey: .windowEnd)
@@ -170,6 +181,8 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         try container.encodeIfPresent(orbit, forKey: .orbit)
         try container.encodeIfPresent(pad, forKey: .pad)
         try container.encodeIfPresent(location, forKey: .location)
+        try container.encodeIfPresent(padLatitude, forKey: .padLatitude)
+        try container.encodeIfPresent(padLongitude, forKey: .padLongitude)
         try container.encodeIfPresent(net, forKey: .net)
         try container.encodeIfPresent(windowStart, forKey: .windowStart)
         try container.encodeIfPresent(windowEnd, forKey: .windowEnd)
