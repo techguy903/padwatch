@@ -1,6 +1,6 @@
 name: PadWatch
 options:
-  bundleIdPrefix: com.padwatch
+  bundleIdPrefix: com.liftofftv
   deploymentTarget:
     tvOS: "17.0"
   createIntermediateGroups: true
@@ -24,7 +24,7 @@ targets:
         product: PadWatchCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.padwatch.tvos
+        PRODUCT_BUNDLE_IDENTIFIER: com.liftofftv.tvos
         PRODUCT_NAME: PadWatch
         TARGETED_DEVICE_FAMILY: "3"
         GENERATE_INFOPLIST_FILE: YES
@@ -45,7 +45,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.padwatch.tvos.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.liftofftv.tvos.uitests
         TEST_TARGET_NAME: PadWatch
 schemes:
   PadWatch:

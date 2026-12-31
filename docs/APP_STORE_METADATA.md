@@ -1,6 +1,6 @@
 # Liftoff TV App Store Connect metadata
 
-Paste-ready copy for the tvOS listing. The product name is Liftoff TV. The bundle id is `com.padwatch.tvos`. Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Do not add SpaceX, Starship, Falcon, NASA, or a SpaceX or NASA logo to the name, subtitle, icon, or keywords.
+Paste-ready copy for the tvOS listing. The product name is Liftoff TV. The bundle id is `com.liftofftv.tvos`. Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Do not add SpaceX, Starship, Falcon, NASA, or a SpaceX or NASA logo to the name, subtitle, icon, or keywords.
 
 Marketing URL: `https://liftoff.alexraybeard.com`
 
@@ -70,7 +70,7 @@ Answer the questionnaire for no objectionable content:
 Paste into App Review Information. The reviewer can exercise the app on first launch with no account and no token.
 
 ```
-Liftoff TV is an unofficial tvOS app (bundle id com.padwatch.tvos). It is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Settings → About states that on the device. The icon and top shelf art use an original Liftoff TV mark and do not use SpaceX or NASA logos.
+Liftoff TV is an unofficial tvOS app (bundle id com.liftofftv.tvos). It is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Settings → About states that on the device. The icon and top shelf art use an original Liftoff TV mark and do not use SpaceX or NASA logos.
 
 No login is required. On launch, Watch Live is focused. Select plays video immediately.
 

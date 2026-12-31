@@ -4,7 +4,7 @@ Locked checks before a TestFlight or App Store submission. A row is done only wh
 
 ## Trademark hygiene (Guideline 5.2.1)
 
-- [ ] The product name on the home screen and in App Store Connect is Liftoff TV. The bundle id is `com.padwatch.tvos`.
+- [ ] The product name on the home screen and in App Store Connect is Liftoff TV. The bundle id is `com.liftofftv.tvos`.
 - [ ] The app icon, top shelf art, and in-app branding do not use SpaceX, Starship, Falcon, NASA, or SpaceX or NASA logos or trade dress.
 - [ ] Settings → About shows the unofficial disclaimer: Liftoff TV is not affiliated with, endorsed by, or sponsored by SpaceX or NASA.
 - [ ] Launch titles that contain a third-party vehicle name are shown as schedule data, not as the app's own brand.
