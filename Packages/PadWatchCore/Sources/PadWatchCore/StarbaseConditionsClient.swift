@@ -47,9 +47,10 @@ public struct StarbaseConditionsClient: Sendable {
     }
 
     public func cached() -> StarbaseConditions {
-        StarbaseConditions(
-            surface: surface.cached() ?? .loading,
-            upperWinds: winds.cached() ?? .loading,
+        let windsSnapshot = winds.cached() ?? .loading
+        return StarbaseConditions(
+            surface: Self.applyingOpenMeteoBackstop(surface: surface.cached() ?? .loading, winds: windsSnapshot),
+            upperWinds: windsSnapshot,
             beachAccess: beachSnapshot(cached: true),
             airspace: airspace.cached() ?? .loading
         )
@@ -61,19 +62,77 @@ public struct StarbaseConditionsClient: Sendable {
         async let airspaceSnapshot = airspace.load(forceRevalidate: forceRevalidate)
         if site.isStarbase {
             async let beachSnapshot = beach.load(forceRevalidate: forceRevalidate)
+            let windsValue = await windSnapshot
+            let surfaceValue = await surfaceSnapshot
             return await StarbaseConditions(
-                surface: surfaceSnapshot,
-                upperWinds: windSnapshot,
+                surface: Self.applyingOpenMeteoBackstop(surface: surfaceValue, winds: windsValue),
+                upperWinds: windsValue,
                 beachAccess: beachSnapshot,
                 airspace: airspaceSnapshot
             )
         }
+        let windsValue = await windSnapshot
+        let surfaceValue = await surfaceSnapshot
         return await StarbaseConditions(
-            surface: surfaceSnapshot,
-            upperWinds: windSnapshot,
+            surface: Self.applyingOpenMeteoBackstop(surface: surfaceValue, winds: windsValue),
+            upperWinds: windsValue,
             beachAccess: skippedBeach,
             airspace: airspaceSnapshot
         )
+    }
+
+    /// Fill still-nil surface temperature, wind, or visibility from Open-Meteo current values.
+    /// Also synthesizes a surface snapshot when NWS fails entirely but Open-Meteo has live data.
+    public static func applyingOpenMeteoBackstop(
+        surface: FeedSnapshot<SurfaceWeather>,
+        winds: FeedSnapshot<WindProfile>
+    ) -> FeedSnapshot<SurfaceWeather> {
+        guard let profile = winds.value else { return surface }
+        if var weather = surface.value {
+            weather = filling(weather, from: profile)
+            return FeedSnapshot(
+                value: weather,
+                lastUpdated: surface.lastUpdated,
+                state: surface.state,
+                message: surface.message
+            )
+        }
+        guard hasOpenMeteoSurface(profile) else { return surface }
+        let synthesized = filling(
+            SurfaceWeather(stationID: "Open-Meteo", summary: ""),
+            from: profile
+        )
+        return FeedSnapshot(
+            value: synthesized,
+            lastUpdated: winds.lastUpdated,
+            state: winds.state == .loading ? .revalidated : winds.state,
+            message: winds.message
+        )
+    }
+
+    static func filling(_ weather: SurfaceWeather, from profile: WindProfile) -> SurfaceWeather {
+        var filled = weather
+        if filled.temperatureFahrenheit == nil, let celsius = profile.surfaceTemperatureCelsius {
+            filled.temperatureFahrenheit = Units.fahrenheit(fromCelsius: celsius)
+        }
+        if filled.windSpeedMPH == nil, let knots = profile.surfaceSpeedKnots {
+            filled.windSpeedMPH = Units.milesPerHour(fromKnots: knots)
+            filled.windDirectionDegrees = profile.surfaceDirectionDegrees
+            filled.windGustMPH = profile.surfaceGustKnots.map(Units.milesPerHour(fromKnots:))
+        }
+        if filled.visibilityMiles == nil, let meters = profile.surfaceVisibilityMeters {
+            filled.visibilityMiles = Units.statuteMiles(fromMeters: meters)
+        }
+        if filled.observedAt == nil {
+            filled.observedAt = profile.observedAt
+        }
+        return filled
+    }
+
+    private static func hasOpenMeteoSurface(_ profile: WindProfile) -> Bool {
+        profile.surfaceTemperatureCelsius != nil
+            || profile.surfaceSpeedKnots != nil
+            || profile.surfaceVisibilityMeters != nil
     }
 
     private var skippedBeach: FeedSnapshot<BeachAccess> {

@@ -197,8 +197,8 @@ final class MissionPurposeTests: XCTestCase {
         XCTAssertEqual(items.map(\.id), ["nasa-plus-u-s-spacewalk-102", "spacex-next"])
         XCTAssertEqual(items[0].subtitle, "ISS exterior maintenance spacewalk")
         XCTAssertEqual(items[1].subtitle, "Starlink broadband satellites")
-        XCTAssertEqual(items[0].eyebrow, "NASA+ · THU DEC 24 · 5:00 AM")
-        XCTAssertEqual(items[1].eyebrow, "SPACEX · SUN DEC 27 · 4:30 PM")
+        XCTAssertEqual(items[0].eyebrow, "NASA+ · Thursday, December 24 · 5:00 AM CST")
+        XCTAssertEqual(items[1].eyebrow, "SPACEX · Sunday, December 27 · 4:30 PM CST")
     }
 
     func testSiblingStarshieldFlightsHaveDistinctCardText() {
@@ -239,8 +239,8 @@ final class MissionPurposeTests: XCTestCase {
             timeZone: chicago
         )
         XCTAssertEqual(items.count, 2)
-        XCTAssertEqual(items[0].eyebrow, "SPACEX · FRI JAN 8 · 5:02 PM")
-        XCTAssertEqual(items[1].eyebrow, "SPACEX · SAT JAN 9 · 8:45 PM")
+        XCTAssertEqual(items[0].eyebrow, "SPACEX · Friday, January 8 · 5:02 PM CST")
+        XCTAssertEqual(items[1].eyebrow, "SPACEX · Saturday, January 9 · 8:45 PM CST")
         XCTAssertNotEqual(items[0].eyebrow, items[1].eyebrow)
 
         let firstCard = [items[0].eyebrow, items[0].title, items[0].subtitle ?? ""].joined(separator: " · ")

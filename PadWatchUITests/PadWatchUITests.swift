@@ -27,6 +27,24 @@ final class PadWatchUITests: XCTestCase {
         return app
     }
 
+    private func assertPreviewFits1080pSafeArea(_ preview: XCUIElement, in app: XCUIApplication) {
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(window.width, 0)
+        XCTAssertGreaterThan(window.height, 0)
+        XCTAssertGreaterThanOrEqual(preview.frame.minX, 88)
+        XCTAssertGreaterThanOrEqual(preview.frame.minY, 58)
+        XCTAssertLessThanOrEqual(preview.frame.maxX, window.maxX - 88)
+        XCTAssertLessThanOrEqual(preview.frame.maxY, window.maxY - 58)
+        let readout = app.descendants(matching: .any)["home.conditionsReadout"]
+        if readout.exists {
+            XCTAssertFalse(preview.frame.intersects(readout.frame))
+        }
+        let watchLive = app.buttons["home.watchLive"]
+        if watchLive.exists {
+            XCTAssertFalse(preview.frame.intersects(watchLive.frame))
+        }
+    }
+
     func testColdLaunchShowsCountdownStatusAndConditions() {
         let app = launch()
         let countdown = app.descendants(matching: .any)["home.countdown"]
@@ -59,6 +77,25 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Upcoming Launches"].exists)
         let upcomingCards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "home.upcoming."))
         XCTAssertGreaterThanOrEqual(upcomingCards.count, 1)
+        let firstUpcoming = upcomingCards.element(boundBy: 0)
+        XCTAssertTrue(firstUpcoming.waitForExistence(timeout: 3))
+        let upcomingLabel = firstUpcoming.label
+        XCTAssertTrue(upcomingLabel.contains(","), upcomingLabel)
+        XCTAssertTrue(
+            upcomingLabel.contains("AM") || upcomingLabel.contains("PM"),
+            upcomingLabel
+        )
+        XCTAssertFalse(upcomingLabel.contains("FRI "), upcomingLabel)
+        XCTAssertFalse(upcomingLabel.contains("JAN "), upcomingLabel)
+        let zoneFormatter = DateFormatter()
+        zoneFormatter.locale = Locale(identifier: "en_US_POSIX")
+        zoneFormatter.timeZone = .autoupdatingCurrent
+        zoneFormatter.dateFormat = "zzz"
+        let zone = zoneFormatter.string(from: Date())
+        if !zone.isEmpty {
+            XCTAssertTrue(upcomingLabel.contains(zone), "\(upcomingLabel) missing \(zone)")
+        }
+        XCTAssertLessThanOrEqual(firstUpcoming.frame.maxX, app.windows.firstMatch.frame.maxX - 40)
         let summaries = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", ".summary"))
         XCTAssertGreaterThanOrEqual(summaries.count, 1)
         XCTAssertTrue(
@@ -227,13 +264,60 @@ final class PadWatchUITests: XCTestCase {
             || moveFocus(to: app.buttons["home.stream.nasa-plus"], pressing: .right))
         let preview = app.descendants(matching: .any)["home.nasaPreview"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
-        XCTAssertTrue(preview.label.contains("NOW PLAYING ON NASA+") || app.staticTexts["NOW PLAYING ON NASA+"].exists)
+        XCTAssertTrue(
+            preview.label.contains("Now playing:")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Now playing:")).firstMatch.waitForExistence(timeout: 3)
+        )
+        XCTAssertTrue(
+            preview.label.contains("U.S. Spacewalk 102")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Now playing: U.S. Spacewalk 102")).firstMatch.exists
+        )
         XCTAssertTrue(
             preview.label.contains("ISS Exterior Maintenance")
                 || app.staticTexts["ISS Exterior Maintenance · Started 42 min ago"].waitForExistence(timeout: 3)
         )
+        XCTAssertTrue(
+            preview.label.contains("Up next:")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Up next:")).firstMatch.waitForExistence(timeout: 3)
+        )
+        XCTAssertFalse(app.staticTexts["NOW PLAYING ON NASA+"].exists)
         XCTAssertFalse(app.staticTexts["1080p HLS"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["home.standbyBackground"].exists)
+        assertPreviewFits1080pSafeArea(preview, in: app)
+        XCTAssertEqual(preview.frame.width, 540, accuracy: 8)
+        XCTAssertFalse(app.descendants(matching: .any)["home.spaceXPreview"].exists)
+    }
+
+    func testSpaceXFocusPreviewShowsStandbyCopyInsideSafeArea() {
+        let app = launch()
+        let watchLive = app.buttons["home.watchLive"]
+        XCTAssertTrue(watchLive.waitForExistence(timeout: 10))
+        XCTAssertTrue(
+            moveFocus(to: app.buttons["home.stream.launch-broadcast"], pressing: .up)
+                || moveFocus(to: app.buttons["home.stream.launch-broadcast"], pressing: .left)
+        )
+        let preview = app.descendants(matching: .any)["home.spaceXPreview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            preview.label.contains("Standing by")
+                || app.staticTexts["Standing by"].waitForExistence(timeout: 3)
+        )
+        XCTAssertTrue(
+            preview.label.contains("Next up:")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Next up:")).firstMatch.waitForExistence(timeout: 3)
+        )
+        XCTAssertTrue(
+            preview.label.contains("Orbital Test Flight")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Orbital Test Flight")).firstMatch.exists
+        )
+        XCTAssertTrue(
+            preview.label.contains("Press Select for standby info")
+                || app.staticTexts["Press Select for standby info"].waitForExistence(timeout: 3)
+        )
+        XCTAssertFalse(app.descendants(matching: .any)["home.nasaPreview"].exists)
+        XCTAssertFalse(app.staticTexts["1080p HLS"].exists)
+        assertPreviewFits1080pSafeArea(preview, in: app)
+        XCTAssertEqual(preview.frame.width, 540, accuracy: 8)
     }
 
     func testUtilityFocusShowsCaptionBelowFixedCircularButtons() {
@@ -258,6 +342,15 @@ final class PadWatchUITests: XCTestCase {
         let refreshCaption = app.descendants(matching: .any)["home.refresh.caption"]
         XCTAssertTrue(refreshCaption.waitForExistence(timeout: 3))
         XCTAssertEqual(refreshCaption.label, "Refresh")
+        let readout = app.descendants(matching: .any)["home.conditionsReadout"]
+        XCTAssertTrue(readout.waitForExistence(timeout: 3))
+        XCTAssertTrue(readout.label.contains("°F") || readout.label.contains("mph"), readout.label)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(readout.waitForExistence(timeout: 3))
+        XCTAssertTrue(
+            readout.label.contains("°F") || readout.label.contains("mph") || readout.label.contains("Hwy 4"),
+            readout.label
+        )
         XCTAssertEqual(refresh.frame.width, refreshFrame.width, accuracy: 1.5)
         XCTAssertEqual(refresh.frame.height, refreshFrame.height, accuracy: 1.5)
         XCTAssertEqual(brand.frame.origin.x, brandFrame.origin.x, accuracy: 1.5)

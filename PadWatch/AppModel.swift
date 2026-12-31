@@ -10,6 +10,8 @@ final class AppModel: ObservableObject {
     @Published var launchSite: LaunchSite
     @Published var streams: [StreamSource] = []
     @Published var nasaPlusEvents: [StreamCatalogEntry] = []
+    /// Linear NASA+ program title resolved from the 24/7 HLS window. Nil until the first successful lookup.
+    @Published var nasaPlusLinearNowPlayingTitle: String?
     @Published var machine: StreamFallbackStateMachine
     @Published var catalogURL: String = ""
     @Published var scheduleState: FeedLoadState = .loading
@@ -67,7 +69,8 @@ final class AppModel: ObservableObject {
     }
 
     static func make() -> AppModel {
-        if ProcessInfo.processInfo.arguments.contains("-PadWatchUITesting") {
+        if ProcessInfo.processInfo.arguments.contains("-PadWatchUITesting")
+            || Self.isUITestFixtureEnabled {
             return fixtureModel()
         }
         return live()
@@ -88,6 +91,14 @@ final class AppModel: ObservableObject {
         )
         model.start()
         return model
+    }
+
+    /// UI tests skip live NASA+ playlist and catalog fetches.
+    static var isUITestFixtureEnabled: Bool {
+        let raw = ProcessInfo.processInfo.environment["PADWATCH_UI_TEST_FIXTURE"]?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if raw.isEmpty { return false }
+        return raw != "0" && raw.lowercased() != "false"
     }
 
     /// Custom `https` override when one is stored; otherwise the hosted Worker catalog.
@@ -212,6 +223,7 @@ final class AppModel: ObservableObject {
             )
         ]
         model.machine = StreamFallbackStateMachine(catalog: streams)
+        model.nasaPlusLinearNowPlayingTitle = "Cosmic Dawn: The Untold Story of the James Webb Space Telescope"
         model.tick()
         model.startTicker()
         return model
@@ -356,6 +368,25 @@ final class AppModel: ObservableObject {
         updated.replaceCatalog(sources)
         machine = updated
         nasaPlusEvents = await NASAPlusScheduleFeedClient(http: backend.http).load()
+        await refreshNASAPlusNowPlaying()
+    }
+
+    /// Resolves the 24/7 NASA+ program title from the linear HLS window.
+    /// Live Worker-selected events already publish `stream.subtitle`, so this lookup
+    /// runs when that subtitle is empty. Transient failures keep the last good title.
+    private func refreshNASAPlusNowPlaying() async {
+        guard let backend, !fixture, !Self.isUITestFixtureEnabled else { return }
+        guard let nasa = streams.first(where: { $0.id == HomeStreamID.nasaPlus }) else { return }
+        if let subtitle = nasa.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !subtitle.isEmpty,
+           subtitle.caseInsensitiveCompare("NASA+") != .orderedSame {
+            return
+        }
+        guard let masterURL = StreamURLPolicy.directHLS(nasa.hlsURL) else { return }
+        let client = NASAPlusNowPlayingClient(http: backend.http, cache: backend.cache, now: clock)
+        if let title = await client.nowPlayingTitle(masterPlaylistURL: masterURL) {
+            nasaPlusLinearNowPlayingTitle = title
+        }
     }
 
     func watchPreferred() {

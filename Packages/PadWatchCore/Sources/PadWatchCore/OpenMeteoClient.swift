@@ -25,7 +25,7 @@ public struct OpenMeteoClient: Sendable {
         components.queryItems = [
             URLQueryItem(name: "latitude", value: lat),
             URLQueryItem(name: "longitude", value: lon),
-            URLQueryItem(name: "current", value: "wind_speed_10m,wind_direction_10m,wind_gusts_10m"),
+            URLQueryItem(name: "current", value: "wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,visibility"),
             URLQueryItem(
                 name: "hourly",
                 value: "wind_speed_1000hPa,wind_direction_1000hPa,wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa,wind_speed_500hPa,wind_direction_500hPa"
@@ -121,6 +121,8 @@ public enum OpenMeteoParser {
             surfaceSpeedKnots: document.current?.windSpeed10m,
             surfaceGustKnots: document.current?.windGusts10m,
             surfaceDirectionDegrees: document.current?.windDirection10m,
+            surfaceTemperatureCelsius: document.current?.temperature2m,
+            surfaceVisibilityMeters: document.current?.visibility,
             upperLevels: levels,
             observedAt: observedAt
         )
@@ -168,12 +170,16 @@ private struct MeteoDocument: Decodable {
         var windSpeed10m: Double?
         var windDirection10m: Double?
         var windGusts10m: Double?
+        var temperature2m: Double?
+        var visibility: Double?
 
         enum CodingKeys: String, CodingKey {
             case time
             case windSpeed10m = "wind_speed_10m"
             case windDirection10m = "wind_direction_10m"
             case windGusts10m = "wind_gusts_10m"
+            case temperature2m = "temperature_2m"
+            case visibility
         }
     }
 
