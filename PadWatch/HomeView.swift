@@ -152,7 +152,8 @@ struct HomeView: View {
             launch: model.hero,
             countdown: model.countdown,
             nasaPlus: nasaPlusStream,
-            nasaEvents: model.nasaPlusEvents
+            nasaEvents: model.nasaPlusEvents,
+            linearNowPlayingTitle: model.nasaPlusLinearNowPlayingTitle
         )
     }
 
@@ -206,7 +207,8 @@ struct HomeView: View {
             conditionsLine: StarbaseReadout.topBarLine(conditions: model.conditions, site: model.launchSite),
             nasaPreview: NASAPlusPreviewCopy.make(
                 stream: nasaPlusStream,
-                events: model.nasaPlusEvents
+                events: model.nasaPlusEvents,
+                linearNowPlayingTitle: model.nasaPlusLinearNowPlayingTitle
             ),
             nasaFocused: focus == .stream(HomeStreamID.nasaPlus),
             refreshFeedback: model.refreshFeedback,
@@ -536,24 +538,31 @@ private struct NASAPlusPreviewCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 Circle()
                     .fill(preview.isLive ? Theme.liveGreen : Theme.standbyRed)
                     .frame(width: 8, height: 8)
-                Text(NASAPlusPreviewCopy.eyebrow)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Theme.muted)
-                    .tracking(0.6)
+                    .padding(.top, 8)
+                Text(preview.nowPlayingLine)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(Theme.primaryText)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(preview.programTitle)
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
-                .lineLimit(2)
-            Text(preview.detail)
-                .font(.system(size: 16))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+            if !preview.detail.isEmpty {
+                Text(preview.detail)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let upNextLine = preview.upNextLine, !upNextLine.isEmpty {
+                Text(upNextLine)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(preview.hint)
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Theme.quiet)
