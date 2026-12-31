@@ -104,62 +104,6 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
         default: return "Low visibility"
         }
     }
-
-    /// Native SF Symbol for the Surface card. Nil when the condition is unavailable.
-    public func sfSymbolName(isDaytime: Bool = true) -> String? {
-        SurfaceWeatherSymbol.name(for: summary, isDaytime: isDaytime)
-    }
-}
-
-/// Maps NWS / Starbase surface condition text onto native tvOS weather symbols.
-public enum SurfaceWeatherSymbol {
-    public static func name(for condition: String?, isDaytime: Bool = true) -> String? {
-        guard let condition else { return nil }
-        let trimmed = condition.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.caseInsensitiveCompare("Condition unavailable") != .orderedSame else {
-            return nil
-        }
-        let haystack = trimmed.lowercased()
-        let daytime = isDaytime && !haystack.contains("night")
-
-        if containsAny(haystack, ["thunder", "tstorm", "t-storm", "storm"]) {
-            return "cloud.bolt.rain.fill"
-        }
-        if containsAny(haystack, ["drizzle", "light rain"]) {
-            return "cloud.drizzle.fill"
-        }
-        if containsAny(haystack, ["rain", "shower"]) {
-            return "cloud.rain.fill"
-        }
-        if containsAny(haystack, ["fog", "haze", "mist"]) {
-            return "cloud.fog.fill"
-        }
-        if containsAny(haystack, ["partly cloudy", "partly sunny", "mostly clear", "mostly sunny"]) {
-            return daytime ? "cloud.sun.fill" : "cloud.moon.fill"
-        }
-        if containsAny(haystack, ["overcast", "mostly cloudy", "cloudy"]) {
-            return "cloud.fill"
-        }
-        if containsAny(haystack, ["sunny", "clear", "fair"]) {
-            return daytime ? "sun.max.fill" : "moon.stars.fill"
-        }
-        if containsAny(haystack, ["windy", "breezy", "wind"]) {
-            return "wind"
-        }
-        return daytime ? "cloud.sun.fill" : "cloud.moon.fill"
-    }
-
-    /// Local daytime window used when the observation text has no night cue.
-    public static func isDaytime(at date: Date, timeZone: TimeZone) -> Bool {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let hour = calendar.component(.hour, from: date)
-        return hour >= 6 && hour < 20
-    }
-
-    private static func containsAny(_ haystack: String, _ needles: [String]) -> Bool {
-        needles.contains { haystack.contains($0) }
-    }
 }
 
 public struct WindLevel: Codable, Equatable, Sendable, Identifiable {
