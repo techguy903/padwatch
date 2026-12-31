@@ -52,6 +52,15 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertTrue(conditionsHeading.waitForExistence(timeout: 3))
         XCTAssertTrue(conditionsHeading.isHittable)
         XCTAssertTrue(app.staticTexts["Upcoming Launches"].exists)
+        let upcomingCards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "home.upcoming."))
+        XCTAssertGreaterThanOrEqual(upcomingCards.count, 1)
+        let summaries = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", ".summary"))
+        XCTAssertGreaterThanOrEqual(summaries.count, 1)
+        XCTAssertTrue(
+            app.staticTexts["A batch of Starlink satellites for global internet coverage."].waitForExistence(timeout: 3)
+                || summaries.element(boundBy: 0).label.contains("Starlink")
+                || summaries.element(boundBy: 0).label.contains("ISS")
+        )
         XCTAssertTrue(app.descendants(matching: .any)["home.conditions"].waitForExistence(timeout: 3))
         for name in ["surface", "winds", "beach", "visibility"] {
             let tile = app.descendants(matching: .any)["home.condition.\(name)"]

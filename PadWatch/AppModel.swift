@@ -120,6 +120,8 @@ final class AppModel: ObservableObject {
             provider: "SpaceX",
             vehicle: "Falcon 9",
             mission: "Starlink",
+            missionDescription: "A batch of Starlink satellites for global internet coverage. Additional notes stay off the card.",
+            missionType: "Communications",
             orbit: "LEO",
             pad: "SLC-40",
             location: "Cape Canaveral, FL",
@@ -132,6 +134,8 @@ final class AppModel: ObservableObject {
             provider: "SpaceX",
             vehicle: "Falcon 9",
             mission: "Crew",
+            missionDescription: "Crew rotation flight to the International Space Station.",
+            missionType: "Human Exploration",
             orbit: "LEO",
             pad: "LC-39A",
             location: "Kennedy Space Center, FL",
@@ -201,7 +205,7 @@ final class AppModel: ObservableObject {
                 subtitle: "NASA+",
                 provider: .nasaPlus,
                 scheduledStartISO8601: ISO8601DateFormatter().string(from: now.addingTimeInterval(4 * 24 * 60 * 60)),
-                description: "ISS Exterior Maintenance · Started 42 min ago"
+                description: "ISS exterior maintenance spacewalk. Extra schedule notes stay off the card."
             )
         ]
         model.machine = StreamFallbackStateMachine(catalog: streams)

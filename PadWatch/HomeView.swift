@@ -38,6 +38,7 @@ struct HomeView: View {
     @ScaledMetric(relativeTo: .footnote) private var tileLineMetric: CGFloat = 24
     @ScaledMetric(relativeTo: .caption) private var tileFreshnessMetric: CGFloat = 19
     @ScaledMetric(relativeTo: .title3) private var upcomingNameMetric: CGFloat = 28
+    @ScaledMetric(relativeTo: .caption) private var upcomingSummaryMetric: CGFloat = 19
 
     var body: some View {
         NavigationStack {
@@ -246,6 +247,7 @@ struct HomeView: View {
         HomeUpcomingGrid(
             items: items,
             nameSize: homeFontSize(upcomingNameMetric, layout: metrics),
+            summarySize: homeFontSize(upcomingSummaryMetric, layout: metrics),
             sectionSize: homeFontSize(sectionMetric, layout: metrics),
             focus: $focus
         )
@@ -884,6 +886,7 @@ private struct HomeConditionsGrid: View {
 private struct HomeUpcomingGrid: View {
     var items: [HomeUpcomingItem]
     var nameSize: CGFloat
+    var summarySize: CGFloat
     var sectionSize: CGFloat
     var focus: FocusState<HomeFocus?>.Binding
     @Environment(\.homeLayout) private var layout
@@ -899,21 +902,29 @@ private struct HomeUpcomingGrid: View {
             LazyVGrid(columns: layout.upcomingGridItems, alignment: .leading, spacing: layout.upcomingGridSpacing) {
                 ForEach(items) { item in
                     Button(action: {}) {
-                        UpcomingLaunchCard(item: item, nameSize: nameSize)
+                        UpcomingLaunchCard(item: item, nameSize: nameSize, summarySize: summarySize)
                     }
                     .liquidGlassCardButton(cornerRadius: CGFloat(layout.conditionCardCornerRadius))
                     .focused(focus, equals: .upcoming(item.id))
                     .accessibilityIdentifier("home.upcoming.\(item.id)")
-                    .accessibilityLabel("\(item.eyebrow), \(item.title)")
+                    .accessibilityLabel(upcomingAccessibilityLabel(item))
                 }
             }
         }
+    }
+
+    private func upcomingAccessibilityLabel(_ item: HomeUpcomingItem) -> String {
+        if let subtitle = item.subtitle, !subtitle.isEmpty {
+            return "\(item.eyebrow), \(item.title), \(subtitle)"
+        }
+        return "\(item.eyebrow), \(item.title)"
     }
 }
 
 private struct UpcomingLaunchCard: View {
     var item: HomeUpcomingItem
     var nameSize: CGFloat
+    var summarySize: CGFloat
     @Environment(\.homeLayout) private var layout
     @Environment(\.isFocused) private var isFocused
 
@@ -930,6 +941,15 @@ private struct UpcomingLaunchCard: View {
                 .foregroundStyle(isFocused ? Color.white : Theme.primaryText)
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
+            if let subtitle = item.subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: summarySize, weight: .regular))
+                    .foregroundStyle(isFocused ? Color.white.opacity(0.86) : Color.white.opacity(0.72))
+                    .lineLimit(2)
+                    .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("home.upcoming.\(item.id).summary")
+            }
         }
         .padding(layout.conditionCardPadding)
         .frame(maxWidth: .infinity, minHeight: layout.upcomingCardMinHeight, alignment: .topLeading)

@@ -39,7 +39,7 @@ final class HomeLayoutMetricsTests: XCTestCase {
         XCTAssertEqual(metrics.tileFreshnessFontSize, 19, accuracy: 0.05)
         XCTAssertEqual(metrics.conditionColumnCount, 4)
         XCTAssertEqual(metrics.upcomingColumnCount, 2)
-        XCTAssertEqual(metrics.upcomingCardMinHeight, 142, accuracy: 0.05)
+        XCTAssertEqual(metrics.upcomingCardMinHeight, 168, accuracy: 0.05)
         XCTAssertTrue(metrics.fitsCurrentHomeWithoutScrolling)
         XCTAssertFalse(metrics.prefersVerticalScrolling)
         XCTAssertLessThanOrEqual(metrics.estimatedCurrentHomeHeight, 1020)
@@ -185,8 +185,8 @@ final class HomeLayoutMetricsTests: XCTestCase {
     func testUpcomingScheduleSlotReservesTwoCardsOnWideCanvases() {
         let hd = HomeLayoutMetrics.reference1080p
         XCTAssertEqual(hd.upcomingColumnCount, 2)
-        XCTAssertGreaterThanOrEqual(hd.upcomingCardMinHeight, 140)
-        XCTAssertLessThanOrEqual(hd.upcomingCardMinHeight, 144)
+        XCTAssertGreaterThanOrEqual(hd.upcomingCardMinHeight, 164)
+        XCTAssertLessThanOrEqual(hd.upcomingCardMinHeight, 172)
         XCTAssertGreaterThan(hd.upcomingSectionReservedHeight, hd.upcomingCardMinHeight)
         XCTAssertGreaterThan(hd.upcomingAdaptiveMinimum, hd.conditionAdaptiveMinimum)
 

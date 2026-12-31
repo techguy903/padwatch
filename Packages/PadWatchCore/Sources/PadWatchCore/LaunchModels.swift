@@ -51,6 +51,10 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
     public var providerID: Int?
     public var vehicle: String?
     public var mission: String?
+    /// Launch Library `mission.description`. Older cached snapshots omit this key.
+    public var missionDescription: String?
+    /// Launch Library `mission.type`. Older cached snapshots omit this key.
+    public var missionType: String?
     public var orbit: String?
     public var pad: String?
     public var location: String?
@@ -74,6 +78,8 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         providerID: Int? = nil,
         vehicle: String? = nil,
         mission: String? = nil,
+        missionDescription: String? = nil,
+        missionType: String? = nil,
         orbit: String? = nil,
         pad: String? = nil,
         location: String? = nil,
@@ -92,6 +98,8 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         self.providerID = providerID
         self.vehicle = vehicle
         self.mission = mission
+        self.missionDescription = missionDescription
+        self.missionType = missionType
         self.orbit = orbit
         self.pad = pad
         self.location = location
@@ -109,8 +117,19 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         webcastExpected || webcastStreamLive
     }
 
+    /// Compact mission purpose for the Home Upcoming card subtitle.
+    /// Prefers the first sentence of `missionDescription` after dropping leading
+    /// `Note:` preamble lines, then falls back to `missionType · orbit`.
+    public var missionSummary: String? {
+        MissionPurpose.summary(
+            description: missionDescription,
+            type: missionType,
+            orbit: orbit
+        )
+    }
+
     enum CodingKeys: String, CodingKey {
-        case id, name, provider, providerID, vehicle, mission, orbit, pad, location
+        case id, name, provider, providerID, vehicle, mission, missionDescription, missionType, orbit, pad, location
         case net, windowStart, windowEnd, status
         case webcastExpected, webcastHLSURL, webcastBroadcastID, webcastStreamLive
     }
@@ -123,6 +142,8 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         providerID = try container.decodeIfPresent(Int.self, forKey: .providerID)
         vehicle = try container.decodeIfPresent(String.self, forKey: .vehicle)
         mission = try container.decodeIfPresent(String.self, forKey: .mission)
+        missionDescription = try container.decodeIfPresent(String.self, forKey: .missionDescription)
+        missionType = try container.decodeIfPresent(String.self, forKey: .missionType)
         orbit = try container.decodeIfPresent(String.self, forKey: .orbit)
         pad = try container.decodeIfPresent(String.self, forKey: .pad)
         location = try container.decodeIfPresent(String.self, forKey: .location)
@@ -144,6 +165,8 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         try container.encodeIfPresent(providerID, forKey: .providerID)
         try container.encodeIfPresent(vehicle, forKey: .vehicle)
         try container.encodeIfPresent(mission, forKey: .mission)
+        try container.encodeIfPresent(missionDescription, forKey: .missionDescription)
+        try container.encodeIfPresent(missionType, forKey: .missionType)
         try container.encodeIfPresent(orbit, forKey: .orbit)
         try container.encodeIfPresent(pad, forKey: .pad)
         try container.encodeIfPresent(location, forKey: .location)
@@ -155,6 +178,90 @@ public struct Launch: Codable, Equatable, Identifiable, Sendable {
         try container.encodeIfPresent(webcastHLSURL, forKey: .webcastHLSURL)
         try container.encodeIfPresent(webcastBroadcastID, forKey: .webcastBroadcastID)
         try container.encode(webcastStreamLive, forKey: .webcastStreamLive)
+    }
+}
+
+/// Shared compact-summary helpers for Launch Library mission text and NASA+ blurbs.
+public enum MissionPurpose {
+    /// First sentence of `description` after stripping leading `Note:` lines.
+    /// Falls back to `[type, orbit]` joined by ` · ` when the description is missing.
+    public static func summary(description: String?, type: String?, orbit: String?) -> String? {
+        if let sentence = firstSentence(from: description) {
+            return sentence
+        }
+        let parts = [type, orbit].compactMap(nonEmpty)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// Drops leading editorial `Note:` preamble lines, collapses whitespace, and
+    /// keeps only the first sentence so Upcoming cards stay short and scannable.
+    public static func firstSentence(from raw: String?) -> String? {
+        guard let cleaned = cleanedBody(from: raw) else { return nil }
+        return sentence(in: cleaned)
+    }
+
+    private static func cleanedBody(from raw: String?) -> String? {
+        guard let raw else { return nil }
+        let normalized = raw
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        var lines = normalized.components(separatedBy: "\n")
+        while let first = lines.first {
+            let trimmed = first.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                lines.removeFirst()
+                continue
+            }
+            if trimmed.lowercased().hasPrefix("note:") {
+                lines.removeFirst()
+                continue
+            }
+            break
+        }
+        let collapsed = lines
+            .joined(separator: " ")
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return collapsed.isEmpty ? nil : collapsed
+    }
+
+    private static func sentence(in text: String) -> String {
+        let characters = Array(text)
+        var index = 0
+        while index < characters.count {
+            let character = characters[index]
+            if character == "." || character == "!" || character == "?" {
+                let nextIndex = index + 1
+                if nextIndex >= characters.count {
+                    return String(characters[0...index]).trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                if characters[nextIndex].isWhitespace, !isAbbreviation(endingAt: index, in: characters) {
+                    return String(characters[0...index]).trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+            index += 1
+        }
+        return text
+    }
+
+    /// Avoids splitting on initials and short titles such as `U.S.` or `Dr.`.
+    private static func isAbbreviation(endingAt periodIndex: Int, in characters: [Character]) -> Bool {
+        guard periodIndex > 0, characters[periodIndex] == "." else { return false }
+        var start = periodIndex - 1
+        while start >= 0, characters[start].isLetter {
+            start -= 1
+        }
+        let token = String(characters[(start + 1)..<periodIndex])
+        guard !token.isEmpty else { return false }
+        if token.count == 1 { return true }
+        let known: Set<String> = ["dr", "mr", "mrs", "ms", "prof", "sr", "jr", "st", "vs", "etc", "approx"]
+        return known.contains(token.lowercased())
+    }
+
+    private static func nonEmpty(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 

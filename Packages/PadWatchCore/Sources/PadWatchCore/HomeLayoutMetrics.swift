@@ -180,8 +180,8 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
         let homeBlockSpacing = space(36)
         let heroTopGap = space(152)
         let conditionCardMinHeight = size(150) * verticalCompression
-        let upcomingCardMinHeight = size(142) * verticalCompression
-        let upcomingSectionReservedHeight = type(18) + space(8) + upcomingCardMinHeight
+        let upcomingCardMinHeight = size(168) * verticalCompression
+        let upcomingSectionReservedHeight = type(22) + space(8) + upcomingCardMinHeight
             + (upcomingColumnCount == 1 ? upcomingCardMinHeight + upcomingGridSpacing : 0)
         let visibleUpcomingCount = max(upcomingLaunchCount, 0)
         let conditionsSectionReservedHeight = type(22) + space(8) + conditionCardMinHeight
@@ -277,6 +277,6 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     private static func uncompressedEstimate(scale: Double) -> Double {
         // Height of the live Home dashboard at this type scale, excluding margins
         // and the below-the-fold Upcoming row.
-        (56 + 152 + 18 + 12 + 72 + 12 + 28 + 8 + 22 + 8 + 56 + 36 + 18 + 8 + 142 + 36 + 22 + 8 + 150) * scale
+        (56 + 152 + 18 + 12 + 72 + 12 + 28 + 8 + 22 + 8 + 56 + 36 + 22 + 8 + 168 + 36 + 22 + 8 + 150) * scale
     }
 }
