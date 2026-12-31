@@ -227,6 +227,33 @@ final class StarbaseFeedTests: XCTestCase {
         XCTAssertEqual(access.road, .restricted)
         XCTAssertEqual(access.summaryLine, "Beach Open")
         XCTAssertEqual(access.roadLine, "Hwy 4 Delayed")
+        XCTAssertEqual(access.headline, "Boca Chica Beach is currently open")
+    }
+
+    func testBeachParserReadsLiveOpenWordingWithoutCurrently() {
+        let text = "BEACH Access Status Boca Chica Beach is open. Road Updates Road Delay No road delays."
+        let access = BeachAccessParser.parse(text: text)
+        XCTAssertEqual(access.beach, .open)
+        XCTAssertEqual(access.road, .open)
+        XCTAssertEqual(access.headline, "Boca Chica Beach is open")
+        XCTAssertEqual(access.summaryLine, "Beach Open")
+    }
+
+    func testBeachParserReadsClosedWordingWithoutCurrently() {
+        let access = BeachAccessParser.parse(text: "Boca Chica Beach is closed.")
+        XCTAssertEqual(access.beach, .closed)
+        XCTAssertEqual(access.headline, "Boca Chica Beach is closed")
+        XCTAssertEqual(access.summaryLine, "Beach Closed")
+    }
+
+    func testBeachParserKeepsCurrentlyOpenAndClosedHeadlines() {
+        let open = BeachAccessParser.parse(text: "Boca Chica Beach is currently open")
+        XCTAssertEqual(open.beach, .open)
+        XCTAssertEqual(open.headline, "Boca Chica Beach is currently open")
+
+        let closed = BeachAccessParser.parse(text: "Boca Chica Beach is currently closed")
+        XCTAssertEqual(closed.beach, .closed)
+        XCTAssertEqual(closed.headline, "Boca Chica Beach is currently closed")
     }
 
     func testBeachAccessFormattingHelpersStayConcise() {
