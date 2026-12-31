@@ -70,6 +70,9 @@ final class PadWatchUITests: XCTestCase {
         let upcomingLabels = upcomingCards.allElementsBoundByIndex.map(\.label)
         XCTAssertGreaterThanOrEqual(Set(upcomingLabels).count, 2, upcomingLabels.joined(separator: " | "))
         XCTAssertTrue(app.descendants(matching: .any)["home.conditions"].waitForExistence(timeout: 3))
+        let surfaceIcon = app.descendants(matching: .any)["home.condition.surface.icon"]
+        XCTAssertTrue(surfaceIcon.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Partly Cloudy"].waitForExistence(timeout: 3))
         for name in ["surface", "winds", "beach", "visibility"] {
             let tile = app.descendants(matching: .any)["home.condition.\(name)"]
             XCTAssertTrue(tile.waitForExistence(timeout: 3), name)

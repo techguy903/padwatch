@@ -262,6 +262,8 @@ struct HomeView: View {
             valueSize: homeFontSize(24, layout: metrics),
             lineSize: homeFontSize(16, layout: metrics),
             freshnessSize: homeFontSize(14, layout: metrics),
+            surfaceSymbolName: surfaceSymbolName,
+            surfaceSymbolSize: homeFontSize(30, layout: metrics),
             surfaceLines: surfaceLines,
             windsLines: windsLines,
             beachLines: beachLines,
@@ -269,6 +271,11 @@ struct HomeView: View {
             tileFallback: tileFallback,
             focus: $focus
         )
+    }
+
+    private var surfaceSymbolName: String? {
+        let daytime = SurfaceWeatherSymbol.isDaytime(at: Date(), timeZone: .autoupdatingCurrent)
+        return model.conditions.surface.value?.sfSymbolName(isDaytime: daytime)
     }
 
     private var surfaceLines: [String] {
@@ -736,6 +743,8 @@ struct ConditionTile: View {
     var valueSize: CGFloat = 32
     var lineSize: CGFloat = 24
     var freshnessSize: CGFloat = 19
+    var symbolName: String? = nil
+    var symbolSize: CGFloat = 30
     @Environment(\.homeLayout) private var layout
     @Environment(\.isFocused) private var isFocused
 
@@ -747,13 +756,24 @@ struct ConditionTile: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .allowsTightening(true)
-            Text(value)
-                .font(.system(size: valueSize, weight: .semibold))
-                .foregroundStyle(isFocused ? Color.white : Theme.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-                .allowsTightening(true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .center, spacing: 8) {
+                Text(value)
+                    .font(.system(size: valueSize, weight: .semibold))
+                    .foregroundStyle(isFocused ? Color.white : Theme.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .allowsTightening(true)
+                Spacer(minLength: 4)
+                if let symbolName, !symbolName.isEmpty {
+                    Image(systemName: symbolName)
+                        .symbolRenderingMode(.multicolor)
+                        .font(.system(size: symbolSize, weight: .semibold))
+                        .frame(width: symbolSize, height: symbolSize)
+                        .accessibilityIdentifier("\(identifier).icon")
+                        .accessibilityLabel(lines.first ?? title)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(lines.prefix(2).enumerated()), id: \.offset) { _, line in
                 Text(line)
                     .font(.system(size: lineSize))
@@ -792,6 +812,8 @@ private struct HomeConditionsGrid: View {
     var valueSize: CGFloat
     var lineSize: CGFloat
     var freshnessSize: CGFloat
+    var surfaceSymbolName: String?
+    var surfaceSymbolSize: CGFloat
     var surfaceLines: [String]
     var windsLines: [String]
     var beachLines: [String]
@@ -821,7 +843,9 @@ private struct HomeConditionsGrid: View {
                         titleSize: titleSize,
                         valueSize: valueSize,
                         lineSize: lineSize,
-                        freshnessSize: freshnessSize
+                        freshnessSize: freshnessSize,
+                        symbolName: surfaceSymbolName,
+                        symbolSize: surfaceSymbolSize
                     )
                 }
                 conditionButton(id: "winds") {
