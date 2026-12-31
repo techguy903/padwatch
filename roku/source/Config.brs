@@ -32,6 +32,19 @@ function LiftoffConfig() as object
     }
 end function
 
+' Shared Home liquid-glass focus treatment for every card, pill, and button.
+function HomeFocusStyle() as object
+    return {
+        idleBorder: "0xFFFFFF2E"
+        focusBorder: "0x38BDF8FF"
+        idleCardFill: "0x0B1220D6"
+        idleControlFill: "0x0A0F1AD6"
+        focusFill: "0x14324AE6"
+        idleWash: "0x00000000"
+        focusWash: "0x38BDF840"
+    }
+end function
+
 function DefaultCatalogEntries() as object
     cfg = LiftoffConfig()
     return [

@@ -935,6 +935,7 @@ function LaunchBroadcastPreview(stream as object, launch as object) as object
         end if
         return {
             isLive: true
+            status: "LIVE"
             headline: "Now playing: " + title
             detail: ""
             hint: "Press Select to watch live"
@@ -947,6 +948,7 @@ function LaunchBroadcastPreview(stream as object, launch as object) as object
     end if
     return {
         isLive: false
+        status: "STANDBY"
         headline: "Standing by"
         detail: detail
         hint: "Press Select for standby info"
@@ -984,9 +986,16 @@ function NASAPlusPreview(stream as object, events as object, linearTitle as dyna
             upNext = "Up next: " + bestTitle + " · " + LocalWhenText(bestStart)
         end if
     end if
+    headline = "Now playing: " + title
+    status = "LIVE"
+    if not isLive
+        headline = "Standing by"
+        status = "STANDBY"
+    end if
     return {
         isLive: isLive
-        headline: "Now playing: " + title
+        status: status
+        headline: headline
         detail: upNext
         hint: "Press Select to switch stream"
     }

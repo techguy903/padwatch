@@ -64,6 +64,9 @@ Developer mode sideloading is for hardware testing. Channel Store submission use
 - Confirm Up opens the stream switcher, Down opens the conditions HUD, and Play/Pause toggles native HLS playback.
 - Confirm a standby SpaceX pill shows the Watch NASA+ / Back dialog instead of leaving the channel.
 - Confirm Right from NASA+ reaches Refresh, then About, and that the now-playing popover draws above the Next Launch card.
+- Confirm the top bar stays inside the FHD title-safe zone, pills show only the status dot plus SpaceX / NASA+, and LIVE/STANDBY appears in the popover.
+- Confirm About is opaque, centered, and that support/privacy/website lines do not overlap.
+- Confirm every focused card and pill uses the same sky-blue liquid-glass highlight, and that Surface alerts wrap as `Alert: Rip Current`.
 - Confirm beach status reads both `Boca Chica Beach is open.` and the older `currently open` / `currently closed` wording.
 - Confirm a Cape or Vandenberg hero switches Launch Weather Conditions off Starbase beach/road and onto pad/airspace.
 - Confirm About shows the live support QR and `https://liftoff.alexraybeard.com/support`.

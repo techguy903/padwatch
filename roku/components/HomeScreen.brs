@@ -64,13 +64,7 @@ sub onCountdown()
 end sub
 
 sub applyPill(prefix as string, stream as object)
-    badge = "STANDBY"
-    live = false
-    if stream <> invalid
-        badge = stream.badge
-        live = (badge = "LIVE")
-    end if
-    m.top.findNode(prefix + "PillBadge").text = badge
+    live = stream <> invalid and stream.badge = "LIVE"
     if live
         m.top.findNode(prefix + "PillDot").color = "0x22C55EFF"
     else
@@ -108,15 +102,7 @@ sub applySurface(data as object)
         if summary = "" then summary = "Condition unavailable"
         m.top.findNode("cond0Line1").text = summary
         m.top.findNode("cond0Line2").text = SurfaceWindLine(weather)
-        if weather.alerts <> invalid and weather.alerts.Count() > 0
-            events = weather.alerts[0].event
-            if weather.alerts.Count() > 1
-                events = events + " +" + (weather.alerts.Count() - 1).ToStr()
-            end if
-            m.top.findNode("cond0Line3").text = "ALERT · " + events
-        else
-            m.top.findNode("cond0Line3").text = ""
-        end if
+        m.top.findNode("cond0Line3").text = ConciseAlertLabel(weather.alerts)
     end if
     m.top.findNode("cond0Fresh").text = freshnessLine(data.weatherUpdated, data.weatherStale)
 end sub
@@ -327,8 +313,25 @@ function restoreFocus() as boolean
     return true
 end function
 
+function ConciseAlertLabel(alerts as object) as string
+    if alerts = invalid or alerts.Count() = 0 then return ""
+    event = SafeString(alerts[0].event).Trim()
+    lower = LCase(event)
+    for each suffix in [" statement", " advisory"]
+        if Len(event) > Len(suffix) and Right(lower, Len(suffix)) = suffix
+            event = Left(event, Len(event) - Len(suffix)).Trim()
+            exit for
+        end if
+    end for
+    if event = "" then event = "Weather"
+    line = "Alert: " + event
+    if alerts.Count() > 1 then line = line + " +" + (alerts.Count() - 1).ToStr()
+    return line
+end function
+
 sub applyFocus()
     current = m.focusIds[m.focusIndex]
+    style = HomeFocusStyle()
     rings = {
         launchPill: "launchPillFocus"
         nasaPill: "nasaPillFocus"
@@ -355,49 +358,84 @@ sub applyFocus()
         cond2: "cond2Border"
         cond3: "cond3Border"
     }
+    fills = {
+        launchPill: "launchPillBg"
+        nasaPill: "nasaPillBg"
+        refreshBtn: "refreshBg"
+        aboutBtn: "aboutBg"
+        watchLive: "watchLiveBg"
+        upcoming0: "upcoming0Bg"
+        upcoming1: "upcoming1Bg"
+        cond0: "cond0Bg"
+        cond1: "cond1Bg"
+        cond2: "cond2Bg"
+        cond3: "cond3Bg"
+    }
+    idleFills = {
+        launchPill: style.idleControlFill
+        nasaPill: style.idleControlFill
+        refreshBtn: style.idleControlFill
+        aboutBtn: style.idleControlFill
+        watchLive: style.idleControlFill
+        upcoming0: style.idleCardFill
+        upcoming1: style.idleCardFill
+        cond0: style.idleCardFill
+        cond1: style.idleCardFill
+        cond2: style.idleCardFill
+        cond3: style.idleCardFill
+    }
     for each id in rings
-        node = m.top.findNode(rings[id])
-        if node <> invalid
-            if id = current
-                node.color = "0x38BDF899"
+        focused = (id = current)
+        wash = m.top.findNode(rings[id])
+        if wash <> invalid
+            if focused
+                wash.color = style.focusWash
             else
-                node.color = "0x00000000"
+                wash.color = style.idleWash
             end if
         end if
         border = m.top.findNode(borders[id])
         if border <> invalid
-            if id = current
-                border.color = "0x38BDF8FF"
+            if focused
+                border.color = style.focusBorder
             else
-                border.color = "0xFFFFFF2E"
+                border.color = style.idleBorder
+            end if
+        end if
+        fill = m.top.findNode(fills[id])
+        if fill <> invalid
+            if focused
+                fill.color = style.focusFill
+            else
+                fill.color = idleFills[id]
             end if
         end if
     end for
 
-    refreshBg = m.top.findNode("refreshBg")
-    aboutBg = m.top.findNode("aboutBg")
-    if refreshBg <> invalid
-        if current = "refreshBtn"
-            refreshBg.color = "0x12304AFF"
-        else
-            refreshBg.color = "0x0A0F1AD6"
-        end if
-    end if
-    if aboutBg <> invalid
-        if current = "aboutBtn"
-            aboutBg.color = "0x12304AFF"
-        else
-            aboutBg.color = "0x0A0F1AD6"
-        end if
-    end if
-
+    heroFocused = (current = "watchLive")
     heroBorder = m.top.findNode("heroBorder")
-    watchBorder = m.top.findNode("watchLiveBorder")
-    if current = "watchLive"
-        if heroBorder <> invalid then heroBorder.color = "0x38BDF8FF"
-        if watchBorder <> invalid then watchBorder.color = "0x38BDF8FF"
-    else
-        if heroBorder <> invalid then heroBorder.color = "0xFFFFFF2E"
+    heroCard = m.top.findNode("heroCard")
+    heroFocus = m.top.findNode("heroFocus")
+    if heroBorder <> invalid
+        if heroFocused
+            heroBorder.color = style.focusBorder
+        else
+            heroBorder.color = style.idleBorder
+        end if
+    end if
+    if heroCard <> invalid
+        if heroFocused
+            heroCard.color = style.focusFill
+        else
+            heroCard.color = style.idleCardFill
+        end if
+    end if
+    if heroFocus <> invalid
+        if heroFocused
+            heroFocus.color = style.focusWash
+        else
+            heroFocus.color = style.idleWash
+        end if
     end if
 end sub
 
@@ -413,11 +451,20 @@ sub updatePopovers(data as object)
     if current = "launchPill"
         stream = FindStream(data.streams, LiftoffConfig().launchBroadcastID)
         preview = LaunchBroadcastPreview(stream, data.hero)
-        popover.translation = [300, 100]
+        popover.translation = [388, 100]
     else
         stream = FindStream(data.streams, LiftoffConfig().nasaPlusID)
         preview = NASAPlusPreview(stream, data.nasaEvents, data.nasaNowPlayingTitle)
-        popover.translation = [531, 100]
+        popover.translation = [580, 100]
+    end if
+    status = "STANDBY"
+    if preview.isLive = true then status = "LIVE"
+    statusNode = m.top.findNode("popoverStatus")
+    statusNode.text = status
+    if status = "LIVE"
+        statusNode.color = "0x22C55EFF"
+    else
+        statusNode.color = "0xEF4444FF"
     end if
     m.top.findNode("popoverHeadline").text = preview.headline
     m.top.findNode("popoverDetail").text = SafeString(preview.detail)

@@ -175,13 +175,19 @@ def test_manifest_and_branding() -> None:
         fail("Conditions header is missing Launch Weather Conditions copy")
     if 'id="launchPillTitle"' not in home or 'text="SpaceX"' not in home:
         fail("SpaceX pill title is missing")
-    if 'id="nasaPillTitle"' not in home or 'width="70"' not in home:
+    if 'id="nasaPillTitle"' not in home or 'width="120"' not in home:
         fail("NASA+ pill title is missing a reserved width")
+    if 'id="launchPillTitle"' not in home or 'width="130"' not in home:
+        fail("SpaceX pill title is missing a reserved width")
+    if 'id="brandLabel"' not in home or 'width="210"' not in home:
+        fail("Liftoff TV title is missing a generous reserved width")
+    if 'id="brandMark"' not in home or 'width="60"' not in home or 'height="60"' not in home:
+        fail("Home brand mark is not rendered at 60x60")
     if "0x0B1220D6" not in home:
         fail("Home cards are missing the dark translucent glass fill")
     if "1000 / 850 / 700 / 500 hPa (kt)" not in home:
         fail("Upper winds caption is missing the single-line hPa (kt) label")
-    if 'id="heroMeta"' not in home or 'width="1340"' not in home:
+    if 'id="heroMeta"' not in home or 'width="1280"' not in home:
         fail("Hero subtitle is not using the full width left of Watch Live")
     upcoming_font = re.search(r'id="upcomingHeader".*?</Label>', home, flags=re.S)
     conditions_font = re.search(r'id="conditionsHeader".*?</Label>', home, flags=re.S)
@@ -448,6 +454,8 @@ def test_pr36_38_parity() -> None:
         "NASAPlusPreferredVideoID",
         "Now playing:",
         "Live SpaceX",
+        "status: \"LIVE\"",
+        "status: \"STANDBY\"",
         "No TFR",
     ):
         if needle not in parsers:
@@ -478,12 +486,12 @@ def _xml_int_attr(block: str, name: str) -> int | None:
 def test_top_bar_layout_and_popover_z_order() -> None:
     home = (ROOT / "components" / "HomeScreen.xml").read_text()
     items = {
-        "brandLabel": (136, 150),
-        "launchPill": (300, 215),
-        "nasaPill": (531, 190),
-        "weatherPill": (760, 780),
-        "refreshBtn": (1568, 128),
-        "aboutBtn": (1712, 128),
+        "brandLabel": (162, 210),
+        "launchPill": (388, 176),
+        "nasaPill": (580, 164),
+        "weatherPill": (760, 800),
+        "refreshBtn": (1576, 120),
+        "aboutBtn": (1710, 120),
     }
     spans = []
     for item_id, (expected_x, expected_w) in items.items():
@@ -514,13 +522,37 @@ def test_top_bar_layout_and_popover_z_order() -> None:
             width = int(bg.group(1)) if bg else None
         if x != expected_x or width != expected_w:
             fail(f"{item_id} layout is x={x} width={width}, expected {expected_x}/{expected_w}")
+        if x < 90 or x + width > 1830:
+            fail(f"{item_id} is outside the FHD title-safe zone: {x}-{x + width}")
         spans.append((item_id, x, x + width))
+
+    brand_mark = re.search(r'id="brandMark"[^>]*translation="\[(\d+),\s*(\d+)\]"[^>]*width="(\d+)"', home)
+    if not brand_mark:
+        fail("could not read brand mark layout")
+    mark_x = int(brand_mark.group(1))
+    mark_w = int(brand_mark.group(3))
+    if mark_x < 90 or mark_x + mark_w > 1830:
+        fail("brand mark is outside the FHD title-safe zone")
+    if mark_x + mark_w > spans[0][1]:
+        fail("brand mark overlaps the Liftoff TV title")
 
     for left, right in zip(spans, spans[1:]):
         if left[2] >= right[1]:
             fail(f"{left[0]} overlaps {right[0]}: {left[2]} >= {right[1]}")
         if right[1] - left[2] < 12:
             fail(f"{left[0]} and {right[0]} need at least 12px gap")
+
+    launch_group = re.search(r'<Group id="launchPill".*?</Group>', home, flags=re.S)
+    nasa_group = re.search(r'<Group id="nasaPill".*?</Group>', home, flags=re.S)
+    if not launch_group or not nasa_group:
+        fail("could not read stream pill groups")
+    for group_name, group in (("SpaceX", launch_group.group(0)), ("NASA+", nasa_group.group(0))):
+        if "STANDBY" in group or "LIVE" in group or "PillBadge" in group:
+            fail(f"{group_name} pill still shows LIVE/STANDBY text")
+        if "PillDot" not in group:
+            fail(f"{group_name} pill is missing the status dot")
+    if 'id="popoverStatus"' not in home:
+        fail("popover is missing the LIVE/STANDBY status line")
 
     children = re.findall(r'^    <(?:Group|Rectangle|Label|Poster) id="([^"]+)"', home, flags=re.M)
     if not children or children[-1] != "streamPopover":
@@ -536,11 +568,87 @@ def test_top_bar_layout_and_popover_z_order() -> None:
         fail("Down from Refresh/About must move to Watch Live")
     if "heroBorder" not in focus:
         fail("Watch Live focus must highlight the Next Launch card")
+    style = (ROOT / "source" / "Config.brs").read_text()
+    if "function HomeFocusStyle()" not in style or 'focusBorder: "0x38BDF8FF"' not in style or 'focusFill: "0x14324AE6"' not in style:
+        fail("Home is missing the shared liquid-glass focus constants")
+    if "HomeFocusStyle()" not in focus or "0x12304AFF" in focus:
+        fail("Home focus must use the shared liquid-glass style on every card and pill")
+    alert = re.search(r'id="cond0Line3"[^>]*>', home)
+    if not alert or 'wrap="true"' not in alert.group(0) or 'maxLines="2"' not in alert.group(0):
+        fail("Surface alert label must wrap onto two lines")
+    home_brs = (ROOT / "components" / "HomeScreen.brs").read_text()
+    if "ConciseAlertLabel" not in home_brs or 'line = "Alert: " + event' not in home_brs:
+        fail("Surface alert copy is not using the concise Alert: wording")
     if 'action = { type: "refresh"' not in focus or 'action = { type: "about"' not in focus:
         fail("OK on Refresh/About must trigger refresh and About actions")
     scene = (ROOT / "components" / "MainScene.brs").read_text()
     if 'callFunc("handleRemoteKey"' not in scene:
         fail("MainScene must forward Home D-pad keys so Refresh and About stay reachable")
+
+
+def _about_y_ranges(xml: str) -> list[tuple[str, int, int]]:
+    ranges: list[tuple[str, int, int]] = []
+    layout = re.search(r'<LayoutGroup id="aboutCopy" translation="\[(\d+),\s*(\d+)\]" itemSpacings="\[([^\]]+)\]"\s*>(.*?)</LayoutGroup>', xml, flags=re.S)
+    if not layout:
+        fail("About copy is missing a vertical LayoutGroup")
+    y = int(layout.group(2))
+    spacings = [int(part.strip()) for part in layout.group(3).split(",")]
+    children = re.findall(r'<Label id="([^"]+)"[^>]*height="(\d+)"', layout.group(4))
+    if len(children) != 4:
+        fail(f"About LayoutGroup should contain 4 labeled rows, found {children}")
+    for index, (label_id, height) in enumerate(children):
+        bottom = y + int(height)
+        ranges.append((label_id, y, bottom))
+        spacing = spacings[index] if index < len(spacings) else 0
+        y = bottom + spacing
+
+    for match in re.finditer(r'<(?:Label|Rectangle|Poster) id="([^"]+)"([^>]*)>', xml):
+        node_id = match.group(1)
+        attrs = match.group(2)
+        if node_id in {"aboutScrim", "aboutBorder", "aboutCard"}:
+            continue
+        translation = re.search(r'translation="\[(\d+),\s*(\d+)\]"', attrs)
+        if not translation:
+            continue
+        top = int(translation.group(2))
+        height_match = re.search(r'height="(\d+)"', attrs)
+        height = int(height_match.group(1)) if height_match else 0
+        if node_id in {"qrPlate", "supportQR"}:
+            height = height or (112 if node_id == "qrPlate" else 96)
+        if height <= 0:
+            fail(f"About node {node_id} is missing a height for overlap checks")
+        ranges.append((node_id, top, top + height))
+    return ranges
+
+
+def test_about_overlay_layout() -> None:
+    about_xml = (ROOT / "components" / "AboutOverlay.xml").read_text()
+    about_brs = (ROOT / "components" / "AboutOverlay.brs").read_text()
+    if 'color="0x000000CC"' not in about_xml or 'opacity="0.80"' not in about_xml:
+        fail("About overlay is missing the 0.80 dark scrim")
+    if 'id="aboutCard"' not in about_xml or 'color="0x0B1220FF"' not in about_xml or 'opacity="1.0"' not in about_xml:
+        fail("About card must be opaque #0B1220")
+    if 'translation="[340, 120]" width="1240" height="840"' not in about_xml:
+        fail("About card is not centered at 340,120 with size 1240x840")
+    if about_xml.count("https://liftoff.alexraybeard.com/privacy") != 1:
+        fail("About overlay must show the privacy URL once")
+    if about_xml.count("https://liftoff.alexraybeard.com/support") != 0:
+        # support URL is stored without scheme in the scan caption
+        pass
+    if "liftoff.alexraybeard.com/support" not in about_xml:
+        fail("About overlay is missing the support URL")
+    if about_brs.count("cfg.privacyURL") != 1 or about_brs.count("cfg.siteURL") != 1:
+        fail("About script must assign each live URL once")
+    if "Support & Privacy Policy" in about_brs or "Site: " in about_brs:
+        fail("About script still builds the overlapping URL block")
+
+    ranges = _about_y_ranges(about_xml)
+    text_ranges = [item for item in ranges if item[0] not in {"qrPlate", "supportQR", "aboutDivider"}]
+    for index, (left_id, left_top, left_bottom) in enumerate(text_ranges):
+        for right_id, right_top, right_bottom in text_ranges[index + 1 :]:
+            # QR-side labels share a vertical band with the QR, but not with each other.
+            if left_bottom > right_top and right_bottom > left_top:
+                fail(f"About rows overlap: {left_id} {left_top}-{left_bottom} vs {right_id} {right_top}-{right_bottom}")
 
 
 def test_no_secrets_or_workflows() -> None:
@@ -564,6 +672,7 @@ def main() -> int:
         test_main_parity_parsers,
         test_pr36_38_parity,
         test_top_bar_layout_and_popover_z_order,
+        test_about_overlay_layout,
         test_manifest_and_branding,
         test_graphics,
         test_xml_well_formed,
