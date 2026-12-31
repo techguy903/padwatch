@@ -2,7 +2,7 @@ import Foundation
 
 /// Cadence and cache-boundary rules for PadWatch foreground polling.
 ///
-/// Starbase Conditions (NWS, Open-Meteo, beach/road, and TFR) use a 5-minute
+/// Launch Weather Conditions (NWS, Open-Meteo, beach/road, and TFR) use a 5-minute
 /// `freshTTL` that matches `conditionsRefreshInterval`. The 5-minute timer starts
 /// before the first fetch finishes, so a tick can land 1–2 seconds before
 /// `fetchedAt + ttl`. Foreground ticks therefore pass `forceRevalidate: true`
@@ -10,7 +10,7 @@ import Foundation
 /// force-revalidated on automatic ticks, so a foreground app stays under the
 /// 15 request/hour free tier.
 public enum ForegroundRefreshPolicy: Sendable {
-    /// Foreground poll for Starbase Conditions and the SpaceX launch schedule.
+    /// Foreground poll for Launch Weather Conditions and the SpaceX launch schedule.
     public static let conditionsRefreshInterval: TimeInterval = 5 * 60
     /// Foreground poll so a Home-screen SpaceX card can flip from STANDBY to LIVE.
     public static let streamRefreshInterval: TimeInterval = 75

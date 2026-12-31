@@ -96,7 +96,7 @@ public struct SurfaceWeather: Codable, Equatable, Sendable {
     }
 
     public var visibilityStatusLine: String {
-        guard let visibilityMiles else { return "NWS KBRO" }
+        guard let visibilityMiles else { return "NWS \(stationID)" }
         switch visibilityMiles {
         case 10...: return "Clear view"
         case 6..<10: return "Good visibility"

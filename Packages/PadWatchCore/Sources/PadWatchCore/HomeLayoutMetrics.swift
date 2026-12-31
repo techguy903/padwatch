@@ -83,7 +83,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     public var conditionCardPadding: Double
     public var conditionCardCornerRadius: Double
 
-    /// Two-column Upcoming row that sits below Starbase Conditions.
+    /// Two-column Upcoming row that sits below Launch Weather Conditions.
     public var upcomingColumnCount: Int
     public var upcomingAdaptiveMinimum: Double
     public var upcomingCardMinHeight: Double
@@ -188,7 +188,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
             * Double(conditionColumnCount == 4 ? 1 : (conditionColumnCount == 2 ? 2 : 4))
             + (conditionColumnCount == 4 ? 0 : conditionGridSpacing * Double(conditionColumnCount == 2 ? 1 : 3))
 
-        // 1080p Home keeps the top bar, hero, Upcoming, and Starbase Conditions
+        // 1080p Home keeps the top bar, hero, Upcoming, and Launch Weather Conditions
         // inside the safe area with a uniform 36 pt rhythm and no dead fold gap.
         let estimatedCurrentHomeHeight =
             verticalMargin * 2

@@ -10,6 +10,8 @@ public struct TFRClient: Sendable {
     public var listURL: URL
     public var now: @Sendable () -> Date
     public var freshTTL: TimeInterval
+    public var cacheKey: String
+    public var site: LaunchSite
 
     public init(
         http: any HTTPFetching,
@@ -23,15 +25,34 @@ public struct TFRClient: Sendable {
         self.listURL = listURL
         self.now = now
         self.freshTTL = freshTTL
+        self.cacheKey = Self.cacheKey
+        self.site = .starbase
+    }
+
+    public init(
+        site: LaunchSite,
+        http: any HTTPFetching,
+        cache: any ResponseCaching,
+        listURL: URL = TFRClient.listURL,
+        now: @escaping @Sendable () -> Date = { Date() },
+        freshTTL: TimeInterval = TFRClient.freshTTL
+    ) {
+        self.http = http
+        self.cache = cache
+        self.listURL = listURL
+        self.now = now
+        self.freshTTL = freshTTL
+        self.cacheKey = site.airspaceCacheKey
+        self.site = site
     }
 
     public func cached() -> FeedSnapshot<AirspaceStatus>? {
-        RevalidatingLoader(cache: cache, now: now).cached(key: Self.cacheKey, ttl: freshTTL)
+        RevalidatingLoader(cache: cache, now: now).cached(key: cacheKey, ttl: freshTTL)
     }
 
     public func load(forceRevalidate: Bool = false) async -> FeedSnapshot<AirspaceStatus> {
         await RevalidatingLoader(cache: cache, now: now).load(
-            key: Self.cacheKey,
+            key: cacheKey,
             ttl: freshTTL,
             forceRevalidate: forceRevalidate
         ) {
@@ -39,7 +60,7 @@ public struct TFRClient: Sendable {
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             let (data, response) = try await http.data(for: request)
             let body = try HTTP.validate(response, data: data)
-            return try TFRParser.status(from: body)
+            return try TFRParser.status(from: body, site: site)
         }
     }
 }
@@ -50,6 +71,10 @@ public enum TFRParser {
     public static let placeTerms = ["starbase", "boca chica", "brownsville", "south padre", "port isabel"]
 
     public static func status(from data: Data) throws -> AirspaceStatus {
+        try status(from: data, site: .starbase)
+    }
+
+    public static func status(from data: Data, site: LaunchSite) throws -> AirspaceStatus {
         let trimmed = data.drop(while: { $0 == 0x20 || $0 == 0x09 || $0 == 0x0A || $0 == 0x0D })
         guard let first = trimmed.first, first == UInt8(ascii: "{") || first == UInt8(ascii: "[") else {
             throw FeedError.undecodable
@@ -62,7 +87,7 @@ public enum TFRParser {
             } catch {
                 throw FeedError.undecodable
             }
-            notices = items.compactMap(notice(from:))
+            notices = items.compactMap { notice(from: $0, site: site) }
         } else {
             let collection: FeatureCollection
             do {
@@ -70,22 +95,30 @@ public enum TFRParser {
             } catch {
                 throw FeedError.undecodable
             }
-            notices = collection.features.compactMap(notice(from:))
+            notices = collection.features.compactMap { notice(from: $0, site: site) }
         }
-        return summarize(notices)
+        return summarize(notices, site: site)
     }
 
     public static func isNear(latitude: Double, longitude: Double) -> Bool {
-        abs(latitude - StarbaseSite.latitude) <= matchRadiusDegrees
-            && abs(longitude - StarbaseSite.longitude) <= matchRadiusDegrees
+        isNear(latitude: latitude, longitude: longitude, site: .starbase)
+    }
+
+    public static func isNear(latitude: Double, longitude: Double, site: LaunchSite) -> Bool {
+        abs(latitude - site.latitude) <= matchRadiusDegrees
+            && abs(longitude - site.longitude) <= matchRadiusDegrees
     }
 
     static func mentionsStarbaseArea(_ text: String) -> Bool {
-        let lowered = text.lowercased()
-        return placeTerms.contains { lowered.contains($0) }
+        mentions(text, site: .starbase)
     }
 
-    private static func summarize(_ notices: [TFRNotice]) -> AirspaceStatus {
+    static func mentions(_ text: String, site: LaunchSite) -> Bool {
+        let lowered = text.lowercased()
+        return site.tfrPlaceTerms.contains { lowered.contains($0) }
+    }
+
+    private static func summarize(_ notices: [TFRNotice], site: LaunchSite) -> AirspaceStatus {
         let unique = dedupe(notices)
         let launchRelated = unique.filter { $0.kind == .spaceOperations || $0.kind == .hazards }
         let summary: String
@@ -94,7 +127,7 @@ public enum TFRParser {
         } else if !unique.isEmpty {
             summary = unique.count == 1 ? "1 nearby TFR" : "\(unique.count) nearby TFRs"
         } else {
-            summary = "No Starbase-area TFR"
+            summary = "No \(site.shortName)-area TFR"
         }
         return AirspaceStatus(
             activeCount: unique.count,
@@ -111,10 +144,10 @@ public enum TFRParser {
         }
     }
 
-    private static func notice(from item: ListItem) -> TFRNotice? {
+    private static func notice(from item: ListItem, site: LaunchSite) -> TFRNotice? {
         let description = item.description ?? ""
         let blob = "\(description) \(item.state ?? "")"
-        guard mentionsStarbaseArea(blob) else { return nil }
+        guard mentions(blob, site: site) else { return nil }
         let id = item.notamID ?? item.gid ?? description
         guard !id.isEmpty else { return nil }
         return TFRNotice(
@@ -125,14 +158,14 @@ public enum TFRParser {
         )
     }
 
-    private static func notice(from feature: Feature) -> TFRNotice? {
+    private static func notice(from feature: Feature, site: LaunchSite) -> TFRNotice? {
         let properties = feature.properties
         let description = properties?.description ?? properties?.title ?? ""
         let blob = "\(description) \(properties?.state ?? "") \(properties?.title ?? "")"
         let near = feature.geometry?.coordinates.contains { pair in
-            pair.count >= 2 && isNear(latitude: pair[1], longitude: pair[0])
+            pair.count >= 2 && isNear(latitude: pair[1], longitude: pair[0], site: site)
         } ?? false
-        guard near || mentionsStarbaseArea(blob) else { return nil }
+        guard near || mentions(blob, site: site) else { return nil }
         let id = properties?.notamID ?? properties?.notamIdCamel ?? properties?.gid ?? description
         guard !id.isEmpty else { return nil }
         return TFRNotice(

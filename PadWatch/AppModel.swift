@@ -7,6 +7,7 @@ final class AppModel: ObservableObject {
     @Published var hero: Launch?
     @Published var countdown: CountdownSnapshot
     @Published var conditions: StarbaseConditions
+    @Published var launchSite: LaunchSite
     @Published var streams: [StreamSource] = []
     @Published var nasaPlusEvents: [StreamCatalogEntry] = []
     @Published var machine: StreamFallbackStateMachine
@@ -25,7 +26,7 @@ final class AppModel: ObservableObject {
     static let defaultRemoteCatalogURL = StreamCatalog.defaultRemoteCatalogURLString
     /// Foreground poll so a Home-screen SpaceX card can flip from STANDBY to LIVE.
     static let streamRefreshInterval: TimeInterval = ForegroundRefreshPolicy.streamRefreshInterval
-    /// Foreground poll for Starbase Conditions and the SpaceX launch schedule.
+    /// Foreground poll for Launch Weather Conditions and the SpaceX launch schedule.
     static let conditionsRefreshInterval: TimeInterval = ForegroundRefreshPolicy.conditionsRefreshInterval
 
     private let backend: Backend?
@@ -61,6 +62,7 @@ final class AppModel: ObservableObject {
             timeZone: .autoupdatingCurrent
         )
         self.conditions = .loading
+        self.launchSite = .starbase
         self.machine = StreamFallbackStateMachine(catalog: [])
     }
 
@@ -145,6 +147,7 @@ final class AppModel: ObservableObject {
         let model = AppModel(backend: nil, clock: { Date() }, fixture: true)
         model.launches = [launch, followOn, later]
         model.hero = launch
+        model.launchSite = LaunchSiteResolver.site(for: launch)
         model.scheduleState = .fresh
         model.conditions = StarbaseConditions(
             surface: FeedSnapshot(
@@ -292,7 +295,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Reloads Starbase Conditions and the SpaceX launch schedule.
+    /// Reloads Launch Weather Conditions and the SpaceX launch schedule.
     /// Overlapping calls return immediately so a 5-minute tick and a foreground
     /// resume cannot stack. Cache TTLs still skip the network on a quick app switch.
     /// Automatic 5-minute ticks force-revalidate the four condition feeds so a
@@ -312,9 +315,14 @@ final class AppModel: ObservableObject {
         }
         apply(schedule: await launchClient.load(forceRevalidate: forceRevalidateLaunches))
 
-        let starbase = makeStarbaseClient(backend)
-        conditions = merging(cached: starbase.cached(), into: conditions)
-        conditions = await starbase.load(forceRevalidate: forceRevalidateConditions)
+        let site = LaunchSiteResolver.site(for: hero)
+        if site.id != launchSite.id {
+            conditions = .loading
+        }
+        launchSite = site
+        let client = StarbaseConditionsClient.forSite(site, http: backend.http, cache: backend.cache, now: clock)
+        conditions = merging(cached: client.cached(), into: conditions)
+        conditions = await client.load(forceRevalidate: forceRevalidateConditions)
     }
 
     func refreshStreams(forceRevalidate: Bool = false) async {
@@ -442,16 +450,8 @@ final class AppModel: ObservableObject {
             hero = HeroSelection.hero(in: launches, now: clock())
         }
         scheduleState = schedule.state
+        launchSite = LaunchSiteResolver.site(for: hero)
         tick()
-    }
-
-    private func makeStarbaseClient(_ backend: Backend) -> StarbaseConditionsClient {
-        StarbaseConditionsClient(
-            surface: NWSClient(http: backend.http, cache: backend.cache, now: clock),
-            winds: OpenMeteoClient(http: backend.http, cache: backend.cache, now: clock),
-            beach: BeachAccessClient(http: backend.http, cache: backend.cache, now: clock),
-            airspace: TFRClient(http: backend.http, cache: backend.cache, now: clock)
-        )
     }
 
     private func merging(cached: StarbaseConditions, into current: StarbaseConditions) -> StarbaseConditions {
