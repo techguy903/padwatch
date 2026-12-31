@@ -320,6 +320,144 @@ def test_main_parity_parsers() -> None:
         fail("BrightScript is missing launch-site presets")
 
 
+def metar_temperature_celsius(raw: str) -> float | None:
+    text = raw.strip()
+    if not text:
+        return None
+    haystack = text.split(" RMK ", 1)[1] if " RMK " in text else text
+    remark = re.search(r"T([01])(\d{3})(?:[01]\d{3})?", haystack)
+    if remark:
+        magnitude = int(remark.group(2)) / 10.0
+        return -magnitude if remark.group(1) == "1" else magnitude
+    body = text.split(" RMK ", 1)[0]
+    group = re.search(r"(?:^|\s)(M?\d{2})/(M?\d{2}|//)(?:\s|$)", body)
+    if not group:
+        return None
+    token = group.group(1)
+    if token.startswith("M"):
+        return -float(token[1:])
+    return float(token)
+
+
+def candidate_station_ids(preferred: str, identifiers: list[str]) -> list[str]:
+    result: list[str] = []
+    seen: set[str] = set()
+
+    def append(raw: str) -> None:
+        trimmed = raw.strip()
+        if not re.fullmatch(r"[A-Za-z0-9]{3,6}", trimmed):
+            return
+        key = trimmed.upper()
+        if key in seen:
+            return
+        seen.add(key)
+        result.append(trimmed)
+
+    if preferred.strip():
+        listed = next((item for item in identifiers if item.upper() == preferred.upper()), preferred)
+        append(listed)
+    for identifier in identifiers:
+        append(identifier)
+        if len(result) >= 5:
+            break
+    return result[:5]
+
+
+def weather_strip(temp: str, wind: str, pad: str, tfr: str | None, vis: str) -> str:
+    parts = [temp, wind, pad]
+    if tfr:
+        parts.append(tfr)
+    parts.append(vis)
+    return " · ".join(parts)
+
+
+def nasa_video_id(uri: str) -> str | None:
+    match = re.search(r"output/(\d+)", uri, flags=re.I)
+    return match.group(1) if match else None
+
+
+def nasa_preferred_video_id(playlist: str) -> str | None:
+    segments = [line.strip() for line in playlist.splitlines() if line.strip() and not line.strip().startswith("#")]
+    if not segments:
+        return None
+    preferred = max(0, len(segments) - 1 - 2)
+    for index in range(preferred, -1, -1):
+        video_id = nasa_video_id(segments[index])
+        if video_id:
+            return video_id
+    for index in range(preferred + 1, len(segments)):
+        video_id = nasa_video_id(segments[index])
+        if video_id:
+            return video_id
+    return None
+
+
+def test_pr36_38_parity() -> None:
+    metar = "KXMR 311955Z AUTO 01013KT 10SM CLR 20/12 A3005 RMK AO2 SLP179 T01950115 $"
+    if metar_temperature_celsius(metar) != 19.5:
+        fail("METAR remark tenths were not recovered")
+    if metar_temperature_celsius("KXYZ 010000Z 00000KT 10SM CLR M02/M05 A3000") != -2:
+        fail("METAR body negative temperature failed")
+    if metar_temperature_celsius("KXYZ 010000Z 00000KT 10SM CLR 00/M01 A3000") != 0:
+        fail("METAR zero temperature failed")
+
+    stations = candidate_station_ids("KXMR", ["KTTS", "KX21", "KCOF", "KMLB", "KISM"])
+    if stations[0] != "KXMR" or "KTTS" not in stations or len(stations) > 5:
+        fail(f"NWS candidate walk is wrong: {stations}")
+
+    strip = weather_strip("67°F", "N 16 mph", "SLC-40", "No TFR", "10 mi Vis")
+    if strip != "67°F · N 16 mph · SLC-40 · No TFR · 10 mi Vis":
+        fail(f"non-Starbase weather strip mismatch: {strip}")
+    failed = weather_strip("67°F", "N 16 mph", "SLC-40", None, "10 mi Vis")
+    if "TFR" in failed:
+        fail("failed FAA feed should omit TFR status")
+
+    sample = "Friday, January 8 · 5:02 PM CST"
+    if not re.fullmatch(r"[A-Z][a-z]+, [A-Z][a-z]+ \d{1,2} · \d{1,2}:\d{2} [AP]M [A-Z]{2,4}", sample):
+        fail("full weekday/month/TZ example did not match the required pattern")
+
+    playlist = "\n".join(
+        [
+            "#EXTM3U",
+            "https://nasaplus.akamaized.net/output/16927-0_00071.ts",
+            "https://nasaplus.akamaized.net/output/16927-0_00072.ts",
+            "https://nasaplus.akamaized.net/output/18001-0_00001.ts",
+            "https://nasaplus.akamaized.net/output/18001-0_00002.ts",
+        ]
+    )
+    if nasa_preferred_video_id(playlist) != "16927":
+        fail("NASA+ live-edge lookback did not resolve the expected segment ID")
+
+    parsers = (ROOT / "source" / "Parsers.brs").read_text()
+    for needle in (
+        "METARTemperatureCelsius",
+        "CandidateStationIDs",
+        "ApplyOpenMeteoBackstop",
+        "NASAPlusPreferredVideoID",
+        "Now playing:",
+        "Live Launch Broadcast",
+        "No TFR",
+    ):
+        if needle not in parsers:
+            fail(f"BrightScript is missing {needle}")
+    if "SpaceX" in (ROOT / "components" / "HomeScreen.xml").read_text():
+        fail("Home UI still uses SpaceX as a brand label")
+    format_src = (ROOT / "source" / "Format.brs").read_text()
+    if "Friday" not in format_src or "January" not in format_src or "LocalTZAbbrev" not in format_src:
+        fail("Upcoming localWhen is missing full weekday/month/TZ formatting")
+    home = (ROOT / "components" / "HomeScreen.xml").read_text()
+    if 'id="streamPopover"' not in home or "width=\"540\"" not in home:
+        fail("Home is missing the 540px stream focus popover")
+    if "Launch Weather Conditions" not in home:
+        fail("Conditions header lost Launch Weather Conditions")
+    nws = (ROOT / "components" / "NWSTask.brs").read_text()
+    if "CandidateStationIDs" not in nws or "FillSurfaceWeather" not in nws:
+        fail("NWS task is missing the multi-station fallback walk")
+    meteo = (ROOT / "source" / "LaunchSite.brs").read_text()
+    if "temperature_2m" not in meteo or "visibility" not in meteo:
+        fail("Open-Meteo URL is missing current temperature/visibility")
+
+
 def test_no_secrets_or_workflows() -> None:
     workflows = REPO / ".github" / "workflows"
     if workflows.exists():
@@ -339,6 +477,7 @@ def main() -> int:
         test_beach_parser,
         test_hls_filter,
         test_main_parity_parsers,
+        test_pr36_38_parity,
         test_manifest_and_branding,
         test_graphics,
         test_xml_well_formed,

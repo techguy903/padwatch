@@ -154,11 +154,48 @@ function LocalWhenText(seconds as dynamic) as string
     else if display > 12
         display = display - 12
     end if
-    weekdays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
-    months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+    weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     weekday = weekdays[dt.GetDayOfWeek()]
     month = months[dt.GetMonth() - 1]
-    return weekday + " " + month + " " + dt.GetDayOfMonth().ToStr() + " · " + display.ToStr() + ":" + Pad2(minutes) + " " + suffix
+    tz = LocalTZAbbrev(dt)
+    clock = display.ToStr() + ":" + Pad2(minutes) + " " + suffix
+    if tz <> "" then clock = clock + " " + tz
+    return weekday + ", " + month + " " + dt.GetDayOfMonth().ToStr() + " · " + clock
+end function
+
+function LocalTZAbbrev(dt as object) as string
+    info = CreateObject("roDeviceInfo")
+    zone = ""
+    if info <> invalid then zone = LCase(SafeString(info.GetTimeZone()))
+    offset = 0
+    if dt <> invalid then offset = dt.GetTimeZoneOffset()
+    dst = false
+    month = 1
+    if dt <> invalid then month = dt.GetMonth()
+    if month >= 3 and month <= 11 then dst = true
+    if Instr(1, zone, "chicago") > 0 or Instr(1, zone, "central") > 0
+        if dst or offset = -300 then return "CDT"
+        return "CST"
+    end if
+    if Instr(1, zone, "new_york") > 0 or Instr(1, zone, "eastern") > 0
+        if dst or offset = -240 then return "EDT"
+        return "EST"
+    end if
+    if Instr(1, zone, "denver") > 0 or Instr(1, zone, "mountain") > 0
+        if dst or offset = -360 then return "MDT"
+        return "MST"
+    end if
+    if Instr(1, zone, "los_angeles") > 0 or Instr(1, zone, "pacific") > 0
+        if dst or offset = -420 then return "PDT"
+        return "PST"
+    end if
+    if offset = -300 then return "CST"
+    if offset = -360 then return "CST"
+    if offset = -240 then return "EDT"
+    if offset = -420 then return "PDT"
+    if offset = -480 then return "PST"
+    return ""
 end function
 
 function FreshnessText(fetchedAt as dynamic) as string

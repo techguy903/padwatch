@@ -373,6 +373,10 @@ function ParseNWSObservation(stationID as string, observation as object, alerts 
     if props <> invalid
         summary = SafeString(props.textDescription).Trim()
         if props.temperature <> invalid then tempF = FahrenheitFromCelsius(props.temperature.value)
+        if tempF = invalid and props.rawMessage <> invalid
+            recovered = METARTemperatureCelsius(SafeString(props.rawMessage))
+            if recovered <> invalid then tempF = FahrenheitFromCelsius(recovered)
+        end if
         windMph = QuantityToMph(props.windSpeed)
         gustMph = QuantityToMph(props.windGust)
         if props.windDirection <> invalid then windDir = SafeFloat(props.windDirection.value)
@@ -418,11 +422,15 @@ function ParseOpenMeteo(body as string) as object
     surfaceSpeed = invalid
     surfaceGust = invalid
     surfaceDir = invalid
+    surfaceTempC = invalid
+    surfaceVisM = invalid
     observed = invalid
     if current <> invalid
         surfaceSpeed = SafeFloat(current.wind_speed_10m)
         surfaceGust = SafeFloat(current.wind_gusts_10m)
         surfaceDir = SafeFloat(current.wind_direction_10m)
+        surfaceTempC = SafeFloat(current.temperature_2m)
+        surfaceVisM = SafeFloat(current.visibility)
         observed = current.time
     end if
     index = 0
@@ -464,6 +472,8 @@ function ParseOpenMeteo(body as string) as object
         surfaceSpeedKnots: surfaceSpeed
         surfaceGustKnots: surfaceGust
         surfaceDirectionDegrees: surfaceDir
+        surfaceTemperatureCelsius: surfaceTempC
+        surfaceVisibilityMeters: surfaceVisM
         upperLevels: levels
         observedAt: observed
     }
@@ -665,7 +675,7 @@ function UpperWindsHeadline(profile as object) as string
     return line
 end function
 
-function WeatherPillText(weather as object, beach as object, site = invalid as object) as string
+function WeatherPillText(weather as object, beach as object, site = invalid as object, padName = invalid as dynamic, airspace = invalid as object, airspaceOK = false as boolean) as string
     parts = []
     if weather <> invalid
         tempF = RoundInt(weather.temperatureFahrenheit)
@@ -679,6 +689,17 @@ function WeatherPillText(weather as object, beach as object, site = invalid as o
     end if
     if site = invalid or site.isStarbase = true
         if beach <> invalid then parts.Push(beach.roadLine)
+    else
+        pad = ShortPadName(padName)
+        if pad = invalid then pad = SafeString(site.shortName)
+        if pad <> "" then parts.Push(pad)
+        if airspaceOK = true and airspace <> invalid
+            if airspace.activeCount = 0
+                parts.Push("No TFR")
+            else
+                parts.Push(airspace.activeCount.ToStr() + " TFR")
+            end if
+        end if
     end if
     if weather <> invalid and weather.visibilityMiles <> invalid
         parts.Push(VisibilityHeadline(weather) + " Vis")
@@ -689,6 +710,279 @@ function WeatherPillText(weather as object, beach as object, site = invalid as o
         line = line + " · " + parts[i]
     end for
     return line
+end function
+
+function METARTemperatureCelsius(rawMessage as string) as dynamic
+    raw = rawMessage.Trim()
+    if raw = "" then return invalid
+    precise = METARRemarkTenths(raw)
+    if precise <> invalid then return precise
+    return METARBodyWhole(raw)
+end function
+
+function METARRemarkTenths(raw as string) as dynamic
+    haystack = raw
+    rmk = Instr(1, raw, " RMK ")
+    if rmk > 0 then haystack = Mid(raw, rmk + 5)
+    re = CreateObject("roRegex", "T([01])(\d{3})(?:[01]\d{3})?", "")
+    match = re.Match(haystack)
+    if match.Count() < 3 then return invalid
+    tenths = match[2].ToInt()
+    magnitude = tenths / 10.0
+    if match[1] = "1" then return -magnitude
+    return magnitude
+end function
+
+function METARBodyWhole(raw as string) as dynamic
+    body = raw
+    rmk = Instr(1, raw, " RMK ")
+    if rmk > 0 then body = Left(raw, rmk - 1)
+    re = CreateObject("roRegex", "(?:^|\s)(M?\d{2})/(M?\d{2}|//)(?:\s|$)", "")
+    match = re.Match(body)
+    if match.Count() < 2 then return invalid
+    token = match[1]
+    if Left(token, 1) = "M" then return -Mid(token, 2).ToFloat()
+    return token.ToFloat()
+end function
+
+function CandidateStationIDs(preferred as string, identifiers as object) as object
+    result = []
+    seen = {}
+    preferredID = preferred.Trim()
+    if IsValidStationID(preferredID)
+        listed = preferredID
+        for each identifier in identifiers
+            if UCase(identifier) = UCase(preferredID) then listed = identifier
+        end for
+        result.Push(listed)
+        seen[UCase(listed)] = true
+    end if
+    for each identifier in identifiers
+        trimmed = SafeString(identifier).Trim()
+        if IsValidStationID(trimmed) and seen[UCase(trimmed)] = invalid
+            result.Push(trimmed)
+            seen[UCase(trimmed)] = true
+        end if
+        if result.Count() >= 5 then exit for
+    end for
+    return result
+end function
+
+function IsValidStationID(value as string) as boolean
+    trimmed = value.Trim()
+    if Len(trimmed) < 3 or Len(trimmed) > 6 then return false
+    re = CreateObject("roRegex", "^[A-Za-z0-9]+$", "")
+    return re.IsMatch(trimmed)
+end function
+
+function FillSurfaceWeather(primary as object, nextWeather as object) as object
+    if primary = invalid then return nextWeather
+    if nextWeather = invalid then return primary
+    merged = primary
+    if merged.temperatureFahrenheit = invalid then merged.temperatureFahrenheit = nextWeather.temperatureFahrenheit
+    if merged.windSpeedMPH = invalid and nextWeather.windSpeedMPH <> invalid
+        merged.windSpeedMPH = nextWeather.windSpeedMPH
+        merged.windDirectionDegrees = nextWeather.windDirectionDegrees
+        merged.windGustMPH = nextWeather.windGustMPH
+    end if
+    if merged.visibilityMiles = invalid then merged.visibilityMiles = nextWeather.visibilityMiles
+    if SafeString(merged.summary) = "" and SafeString(nextWeather.summary) <> "" then merged.summary = nextWeather.summary
+    if merged.humidityPercent = invalid then merged.humidityPercent = nextWeather.humidityPercent
+    if merged.observedAt = invalid then merged.observedAt = nextWeather.observedAt
+    return merged
+end function
+
+function SurfaceHasTempWindVis(weather as object) as boolean
+    if weather = invalid then return false
+    return weather.temperatureFahrenheit <> invalid and weather.windSpeedMPH <> invalid and weather.visibilityMiles <> invalid
+end function
+
+function ApplyOpenMeteoBackstop(weather as object, profile as object) as object
+    if profile = invalid then return weather
+    filled = weather
+    if filled = invalid
+        if profile.surfaceTemperatureCelsius = invalid and profile.surfaceSpeedKnots = invalid and profile.surfaceVisibilityMeters = invalid
+            return invalid
+        end if
+        filled = {
+            stationID: "Open-Meteo"
+            summary: ""
+            temperatureFahrenheit: invalid
+            windSpeedMPH: invalid
+            windGustMPH: invalid
+            windDirectionDegrees: invalid
+            humidityPercent: invalid
+            visibilityMiles: invalid
+            alerts: []
+            observedAt: invalid
+        }
+    end if
+    if filled.temperatureFahrenheit = invalid and profile.surfaceTemperatureCelsius <> invalid
+        filled.temperatureFahrenheit = FahrenheitFromCelsius(profile.surfaceTemperatureCelsius)
+    end if
+    if filled.windSpeedMPH = invalid and profile.surfaceSpeedKnots <> invalid
+        filled.windSpeedMPH = MphFromKnots(profile.surfaceSpeedKnots)
+        filled.windDirectionDegrees = profile.surfaceDirectionDegrees
+        if profile.surfaceGustKnots <> invalid then filled.windGustMPH = MphFromKnots(profile.surfaceGustKnots)
+    end if
+    if filled.visibilityMiles = invalid and profile.surfaceVisibilityMeters <> invalid
+        filled.visibilityMiles = MilesFromMeters(profile.surfaceVisibilityMeters)
+    end if
+    return filled
+end function
+
+function NASAPlusVideoIDFromSegment(uri as string) as dynamic
+    re = CreateObject("roRegex", "output/(\d+)", "i")
+    match = re.Match(uri)
+    if match.Count() >= 2 and match[1] <> "" then return match[1]
+    return invalid
+end function
+
+function NASAPlusPreferredVideoID(mediaPlaylist as string) as dynamic
+    segments = []
+    lines = mediaPlaylist.Tokenize(Chr(10))
+    for each raw in lines
+        line = raw.Trim()
+        if line <> "" and Left(line, 1) <> "#" then segments.Push(line)
+    end for
+    if segments.Count() = 0 then return invalid
+    newest = segments.Count() - 1
+    preferred = newest - 2
+    if preferred < 0 then preferred = 0
+    id = NASAPlusVideoIDFromSegment(segments[preferred])
+    if id <> invalid then return id
+    i = preferred
+    while i >= 0
+        id = NASAPlusVideoIDFromSegment(segments[i])
+        if id <> invalid then return id
+        i = i - 1
+    end while
+    for i = preferred + 1 to segments.Count() - 1
+        id = NASAPlusVideoIDFromSegment(segments[i])
+        if id <> invalid then return id
+    end for
+    return invalid
+end function
+
+function NASAPlusLowestMediaURL(master as string, baseURL as string) as dynamic
+    lines = master.Tokenize(Chr(10))
+    bestVideo = invalid
+    bestVideoBW = 999999999
+    bestAny = invalid
+    bestAnyBW = 999999999
+    i = 0
+    while i < lines.Count()
+        line = lines[i].Trim()
+        if Left(line, 18) = "#EXT-X-STREAM-INF:"
+            bw = 999999999
+            bwRe = CreateObject("roRegex", "BANDWIDTH=(\d+)", "i")
+            bwMatch = bwRe.Match(line)
+            if bwMatch.Count() >= 2 then bw = bwMatch[1].ToInt()
+            hasRes = Instr(1, UCase(line), "RESOLUTION=") > 0
+            uriIndex = i + 1
+            while uriIndex < lines.Count()
+                candidate = lines[uriIndex].Trim()
+                if candidate <> "" and Left(candidate, 1) <> "#" then exit while
+                uriIndex = uriIndex + 1
+            end while
+            if uriIndex < lines.Count()
+                uri = lines[uriIndex].Trim()
+                if bw < bestAnyBW
+                    bestAnyBW = bw
+                    bestAny = uri
+                end if
+                if hasRes and bw < bestVideoBW
+                    bestVideoBW = bw
+                    bestVideo = uri
+                end if
+                i = uriIndex
+            end if
+        end if
+        i = i + 1
+    end while
+    chosen = bestVideo
+    if chosen = invalid then chosen = bestAny
+    if chosen = invalid then return invalid
+    if Left(LCase(chosen), 8) = "https://" then return chosen
+    slash = 0
+    j = Len(baseURL)
+    while j >= 1
+        if Mid(baseURL, j, 1) = "/"
+            slash = j
+            exit while
+        end if
+        j = j - 1
+    end while
+    if slash = 0 then return chosen
+    return Left(baseURL, slash) + chosen
+end function
+
+function LaunchBroadcastPreview(stream as object, launch as object) as object
+    isLive = stream <> invalid and stream.badge = "LIVE"
+    if isLive
+        title = "Live Launch Broadcast"
+        if stream <> invalid and SafeString(stream.subtitle).Trim() <> ""
+            title = stream.subtitle.Trim()
+        else if launch <> invalid and SafeString(launch.name).Trim() <> ""
+            title = launch.name.Trim()
+        end if
+        return {
+            isLive: true
+            headline: "Now playing: " + title
+            detail: ""
+            hint: "Press Select to watch live"
+        }
+    end if
+    detail = ""
+    if launch <> invalid and SafeString(launch.name).Trim() <> ""
+        detail = "Next up: " + launch.name.Trim()
+        if launch.net <> invalid then detail = detail + " · " + LocalWhenText(launch.net)
+    end if
+    return {
+        isLive: false
+        headline: "Standing by"
+        detail: detail
+        hint: "Press Select for standby info"
+    }
+end function
+
+function NASAPlusPreview(stream as object, events as object, linearTitle as dynamic) as object
+    isLive = stream <> invalid and stream.badge = "LIVE"
+    title = "NASA+"
+    if stream <> invalid and SafeString(stream.subtitle).Trim() <> "" and LCase(stream.subtitle.Trim()) <> "nasa+"
+        title = stream.subtitle.Trim()
+    else if linearTitle <> invalid and SafeString(linearTitle).Trim() <> ""
+        title = linearTitle.Trim()
+    else if isLive
+        title = "NASA+ 24/7 channel"
+    else if stream <> invalid and SafeString(stream.title).Trim() <> ""
+        title = stream.title.Trim()
+    end if
+    upNext = invalid
+    now = NowSeconds()
+    if events <> invalid
+        bestStart = invalid
+        bestTitle = ""
+        for each event in events
+            start = ParseISOSeconds(event.scheduledStartISO8601)
+            if start <> invalid and start > now
+                if bestStart = invalid or start < bestStart
+                    bestStart = start
+                    bestTitle = SafeString(event.title)
+                end if
+            end if
+        end for
+        if bestStart <> invalid
+            if bestTitle = "" then bestTitle = "NASA+"
+            upNext = "Up next: " + bestTitle + " · " + LocalWhenText(bestStart)
+        end if
+    end if
+    return {
+        isLive: isLive
+        headline: "Now playing: " + title
+        detail: upNext
+        hint: "Press Select to switch stream"
+    }
 end function
 
 function BuildUpcomingItems(launches as object, nasaEntries as object, hero as object) as object

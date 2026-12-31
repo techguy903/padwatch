@@ -74,6 +74,14 @@ function NwsHeaders() as object
     }
 end function
 
+function PlaylistHeaders() as object
+    cfg = LiftoffConfig()
+    return {
+        "User-Agent": cfg.userAgent
+        "Accept": "*/*"
+    }
+end function
+
 function HtmlHeaders() as object
     cfg = LiftoffConfig()
     return {

@@ -51,9 +51,22 @@
       </Label>
     </Group>
 
-    <Label id="weatherPill" text="Launch weather conditions" translation="[790, 52]" width="620" color="0xE4E4E7FF">
+    <Label id="weatherPill" text="Launch weather conditions" translation="[790, 52]" width="760" color="0xE4E4E7FF">
       <Font role="font" uri="font:SmallSystemFont" size="20" />
     </Label>
+
+    <Group id="streamPopover" translation="[320, 100]" visible="false">
+      <Rectangle width="540" height="168" color="0x16181CF2" />
+      <Label id="popoverHeadline" text="" translation="[18, 16]" width="504" wrap="true" maxLines="3" color="0xF0F0FAFF">
+        <Font role="font" uri="font:SmallBoldSystemFont" size="22" />
+      </Label>
+      <Label id="popoverDetail" text="" translation="[18, 92]" width="504" wrap="true" maxLines="2" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="16" />
+      </Label>
+      <Label id="popoverHint" text="" translation="[18, 136]" width="504" color="0x71767BFF">
+        <Font role="font" uri="font:SmallestSystemFont" size="14" />
+      </Label>
+    </Group>
 
     <Group id="refreshBtn" translation="[1568, 42]">
       <Rectangle id="refreshBg" width="128" height="48" color="0x141518FF" />

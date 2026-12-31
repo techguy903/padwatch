@@ -41,8 +41,7 @@ end sub
 
 function fetchWeather(cfg as object, site as object) as object
     if not IsLikelyUnitedStates(site.latitude, site.longitude) then return invalid
-    stationID = SafeString(site.nwsStationID)
-    if stationID = "" then stationID = "KBRO"
+    identifiers = []
     points = HttpGetRetry(NWSPointsURL(site), NwsHeaders(), cfg.httpTimeoutMs, "nws." + site.id)
     if points.ok
         parsed = ParseJson(points.body)
@@ -51,35 +50,71 @@ function fetchWeather(cfg as object, site as object) as object
             if stations.ok
                 stationDoc = ParseJson(stations.body)
                 if stationDoc <> invalid and stationDoc.features <> invalid
-                    first = ""
-                    preferred = UCase(SafeString(site.nwsStationID))
                     for each feature in stationDoc.features
                         if feature.properties <> invalid
                             identifier = SafeString(feature.properties.stationIdentifier)
-                            if first = "" then first = identifier
-                            if preferred <> "" and UCase(identifier) = preferred
-                                first = identifier
-                                exit for
-                            end if
+                            if identifier <> "" then identifiers.Push(identifier)
                         end if
                     end for
-                    if first <> "" then stationID = first
                 end if
             end if
         end if
     end if
 
-    observationURL = "https://api.weather.gov/stations/" + stationID + "/observations/latest"
-    observation = HttpGetRetry(observationURL, NwsHeaders(), cfg.httpTimeoutMs, "nws." + site.id)
-    if not observation.ok then return invalid
-    observationDoc = ParseJson(observation.body)
-    if observationDoc = invalid then return invalid
+    candidates = CandidateStationIDs(SafeString(site.nwsStationID), identifiers)
+    if candidates.Count() = 0
+        fallback = SafeString(site.nwsStationID)
+        if fallback = "" then fallback = "KBRO"
+        candidates.Push(fallback)
+    end if
+
+    merged = invalid
+    for each stationID in candidates
+        observationURL = "https://api.weather.gov/stations/" + stationID + "/observations/latest"
+        observation = HttpGetRetry(observationURL, NwsHeaders(), cfg.httpTimeoutMs, "nws." + site.id)
+        if observation.ok
+            observationDoc = ParseJson(observation.body)
+            if observationDoc <> invalid
+                weather = ParseNWSObservation(stationID, observationDoc, invalid)
+                if not ObservationIsStale(weather)
+                    if merged = invalid
+                        merged = weather
+                    else
+                        merged = FillSurfaceWeather(merged, weather)
+                    end if
+                    if SurfaceHasTempWindVis(merged) then exit for
+                end if
+            end if
+        end if
+    end for
+    if merged = invalid then return invalid
 
     alertsDoc = invalid
     alerts = HttpGetRetry(NWSAlertsURL(site), NwsHeaders(), cfg.httpTimeoutMs, "nws." + site.id)
     if alerts.ok then alertsDoc = ParseJson(alerts.body)
+    if alertsDoc <> invalid and alertsDoc.features <> invalid
+        alertList = []
+        for each feature in alertsDoc.features
+            if feature.properties <> invalid
+                event = SafeString(feature.properties.event).Trim()
+                if event <> ""
+                    alertList.Push({
+                        id: SafeString(feature.properties.id)
+                        event: event
+                        severity: feature.properties.severity
+                        headline: feature.properties.headline
+                    })
+                end if
+            end if
+        end for
+        merged.alerts = alertList
+    end if
+    return merged
+end function
 
-    return ParseNWSObservation(stationID, observationDoc, alertsDoc)
+function ObservationIsStale(weather as object) as boolean
+    if weather = invalid or weather.observedAt = invalid then return false
+    return (NowSeconds() - weather.observedAt) > 7200
 end function
 
 function snapshotFromCache(cached as object, stale as boolean) as object

@@ -6,6 +6,7 @@ sub init()
     m.catalogTask = m.top.findNode("catalogTask")
     m.launchTask = m.top.findNode("launchTask")
     m.nasaTask = m.top.findNode("nasaTask")
+    m.nasaNowPlayingTask = m.top.findNode("nasaNowPlayingTask")
     m.nwsTask = m.top.findNode("nwsTask")
     m.meteoTask = m.top.findNode("meteoTask")
     m.beachTask = m.top.findNode("beachTask")
@@ -13,6 +14,7 @@ sub init()
 
     m.streams = ParseCatalog("")
     m.nasaEvents = []
+    m.nasaNowPlayingTitle = invalid
     m.launches = []
     m.hero = invalid
     m.launchSite = StarbaseSite()
@@ -42,6 +44,7 @@ sub init()
     m.catalogTask.observeField("result", "onCatalogResult")
     m.launchTask.observeField("result", "onLaunchResult")
     m.nasaTask.observeField("result", "onNasaResult")
+    m.nasaNowPlayingTask.observeField("result", "onNasaNowPlayingResult")
     m.nwsTask.observeField("result", "onNwsResult")
     m.meteoTask.observeField("result", "onMeteoResult")
     m.beachTask.observeField("result", "onBeachResult")
@@ -60,6 +63,7 @@ sub init()
     startTask(m.catalogTask, false)
     startTask(m.launchTask, false)
     startTask(m.nasaTask, false)
+    startNASANowPlaying(false)
     startWeatherTasks(false)
     m.top.findNode("countdownTimer").control = "start"
     m.top.findNode("catalogTimer").control = "start"
@@ -83,8 +87,19 @@ sub startWeatherTasks(force as boolean)
     startTask(m.tfrTask, force)
 end sub
 
+sub startNASANowPlaying(force as boolean)
+    nasa = FindStream(m.streams, LiftoffConfig().nasaPlusID)
+    master = LiftoffConfig().nasaPlusLinearHLS
+    if nasa <> invalid and ValidHLS(nasa.hlsURL) <> invalid then master = nasa.hlsURL
+    if m.nasaNowPlayingTask.state = "run" then return
+    m.nasaNowPlayingTask.masterURL = master
+    m.nasaNowPlayingTask.force = force
+    m.nasaNowPlayingTask.control = "RUN"
+end sub
+
 sub onCatalogTick()
     startTask(m.catalogTask, true)
+    startNASANowPlaying(false)
 end sub
 
 sub onConditionsTick()
@@ -113,6 +128,7 @@ sub onCatalogResult()
     if result.entries <> invalid and result.entries.Count() > 0
         m.streams = result.entries
     end if
+    startNASANowPlaying(false)
     publishHome()
     if m.player.visible
         m.player.streams = m.streams
@@ -152,6 +168,15 @@ sub onNasaResult()
     publishHome()
 end sub
 
+sub onNasaNowPlayingResult()
+    result = m.nasaNowPlayingTask.result
+    if result = invalid then return
+    if result.title <> invalid and SafeString(result.title) <> ""
+        m.nasaNowPlayingTitle = result.title
+    end if
+    publishHome()
+end sub
+
 sub onNwsResult()
     result = m.nwsTask.result
     if result = invalid then return
@@ -163,6 +188,7 @@ sub onNwsResult()
     else if m.weather = invalid
         m.weatherState = "unavailable"
     end if
+    applyWeatherBackstop()
     publishHome()
 end sub
 
@@ -177,6 +203,7 @@ sub onMeteoResult()
     else if m.winds = invalid
         m.windsState = "unavailable"
     end if
+    applyWeatherBackstop()
     publishHome()
 end sub
 
@@ -213,6 +240,16 @@ sub onTfrResult()
     publishHome()
 end sub
 
+sub applyWeatherBackstop()
+    filled = ApplyOpenMeteoBackstop(m.weather, m.winds)
+    if filled <> invalid
+        m.weather = filled
+        if m.weatherState = "unavailable" or m.weatherState = "loading"
+            m.weatherState = "fresh"
+        end if
+    end if
+end sub
+
 sub publishHome()
     upcoming = BuildUpcomingItems(m.launches, m.nasaEvents, m.hero)
     m.home.homeData = {
@@ -220,6 +257,8 @@ sub publishHome()
         hero: m.hero
         site: m.launchSite
         upcoming: upcoming
+        nasaEvents: m.nasaEvents
+        nasaNowPlayingTitle: m.nasaNowPlayingTitle
         weather: m.weather
         winds: m.winds
         beach: m.beach
@@ -278,6 +317,7 @@ sub onHomeAction()
         startTask(m.catalogTask, true)
         startTask(m.launchTask, true)
         startTask(m.nasaTask, true)
+        startNASANowPlaying(true)
         startWeatherTasks(true)
     else if action.type = "about"
         m.about.visible = true

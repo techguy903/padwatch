@@ -29,7 +29,7 @@ The sideloadable ZIP contains `manifest`, `source/`, `components/`, and `images/
 - Beach and road: `https://starbase.texas.gov/beach-road-access` (Starbase only)
 - FAA TFRs: `https://tfr.faa.gov/tfrapi/getTfrList`, filtered to the active launch site
 
-The Home conditions header is **Launch Weather Conditions** and follows the next launch to Starbase, Cape Canaveral, KSC, Vandenberg, or a generic pad. Upcoming cards show local date/time plus a concise mission-purpose subtitle.
+The Home conditions header is **Launch Weather Conditions** and follows the next launch to Starbase, Cape Canaveral, KSC, Vandenberg, or a generic pad. Upcoming cards show a full local weekday, month, time, and timezone plus a concise mission-purpose subtitle. NWS walks up to five nearby stations, recovers METAR temperature from `rawMessage`, and falls back to Open-Meteo current conditions. Focusing Launch Broadcast or NASA+ opens a now-playing popover.
 
 Each feed keeps its last good value after a timeout, parse failure, or HTTP 429. The channel does not use X tokens, social posts, YouTube, or web views.
 

@@ -14,6 +14,7 @@
     <CatalogTask id="catalogTask" />
     <LaunchLibraryTask id="launchTask" />
     <NASAPlusTask id="nasaTask" />
+    <NASAPlusNowPlayingTask id="nasaNowPlayingTask" />
     <NWSTask id="nwsTask" />
     <OpenMeteoTask id="meteoTask" />
     <BeachTask id="beachTask" />

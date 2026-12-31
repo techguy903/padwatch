@@ -18,8 +18,12 @@ sub onHomeData()
     beach = data.beach
     site = data.site
     if site = invalid then site = StarbaseSite()
-    m.top.findNode("weatherPill").text = WeatherPillText(weather, beach, site)
+    padName = invalid
+    if data.hero <> invalid then padName = data.hero.pad
+    airspaceOK = data.airspace <> invalid and data.airspaceState <> "loading" and data.airspaceState <> "unavailable"
+    m.top.findNode("weatherPill").text = WeatherPillText(weather, beach, site, padName, data.airspace, airspaceOK)
     m.top.findNode("conditionsHeader").text = ConditionsHeading(site)
+    updatePopovers(data)
 
     hero = data.hero
     if hero = invalid
@@ -299,6 +303,7 @@ sub setFocusId(id as string)
     end for
     m.top.restoreFocusId = id
     applyFocus()
+    updatePopovers(m.top.homeData)
 end sub
 
 function restoreFocus() as boolean
@@ -334,6 +339,30 @@ sub applyFocus()
             end if
         end if
     end for
+end sub
+
+sub updatePopovers(data as object)
+    popover = m.top.findNode("streamPopover")
+    if popover = invalid then return
+    current = m.focusIds[m.focusIndex]
+    if data = invalid or (current <> "launchPill" and current <> "nasaPill")
+        popover.visible = false
+        return
+    end if
+    preview = invalid
+    if current = "launchPill"
+        stream = FindStream(data.streams, LiftoffConfig().launchBroadcastID)
+        preview = LaunchBroadcastPreview(stream, data.hero)
+        popover.translation = [320, 100]
+    else
+        stream = FindStream(data.streams, LiftoffConfig().nasaPlusID)
+        preview = NASAPlusPreview(stream, data.nasaEvents, data.nasaNowPlayingTitle)
+        popover.translation = [520, 100]
+    end if
+    m.top.findNode("popoverHeadline").text = preview.headline
+    m.top.findNode("popoverDetail").text = SafeString(preview.detail)
+    m.top.findNode("popoverHint").text = preview.hint
+    popover.visible = true
 end sub
 
 sub activateFocused()

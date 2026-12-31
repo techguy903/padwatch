@@ -201,7 +201,7 @@ end function
 
 function OpenMeteoURL(site as object) as string
     tz = SiteTimeZone(site).Replace("/", "%2F")
-    return "https://api.open-meteo.com/v1/forecast?latitude=" + FormatCoord(site.latitude) + "&longitude=" + FormatCoord(site.longitude) + "&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=wind_speed_1000hPa,wind_direction_1000hPa,wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa,wind_speed_500hPa,wind_direction_500hPa&wind_speed_unit=kn&forecast_days=1&timezone=" + tz
+    return "https://api.open-meteo.com/v1/forecast?latitude=" + FormatCoord(site.latitude) + "&longitude=" + FormatCoord(site.longitude) + "&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,visibility&hourly=wind_speed_1000hPa,wind_direction_1000hPa,wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa,wind_speed_500hPa,wind_direction_500hPa&wind_speed_unit=kn&forecast_days=1&timezone=" + tz
 end function
 
 function ConditionsHeading(site as object) as string
