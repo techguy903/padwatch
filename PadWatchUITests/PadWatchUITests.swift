@@ -77,6 +77,25 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Upcoming Launches"].exists)
         let upcomingCards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "home.upcoming."))
         XCTAssertGreaterThanOrEqual(upcomingCards.count, 1)
+        let firstUpcoming = upcomingCards.element(boundBy: 0)
+        XCTAssertTrue(firstUpcoming.waitForExistence(timeout: 3))
+        let upcomingLabel = firstUpcoming.label
+        XCTAssertTrue(upcomingLabel.contains(","), upcomingLabel)
+        XCTAssertTrue(
+            upcomingLabel.contains("AM") || upcomingLabel.contains("PM"),
+            upcomingLabel
+        )
+        XCTAssertFalse(upcomingLabel.contains("FRI "), upcomingLabel)
+        XCTAssertFalse(upcomingLabel.contains("JAN "), upcomingLabel)
+        let zoneFormatter = DateFormatter()
+        zoneFormatter.locale = Locale(identifier: "en_US_POSIX")
+        zoneFormatter.timeZone = .autoupdatingCurrent
+        zoneFormatter.dateFormat = "zzz"
+        let zone = zoneFormatter.string(from: Date())
+        if !zone.isEmpty {
+            XCTAssertTrue(upcomingLabel.contains(zone), "\(upcomingLabel) missing \(zone)")
+        }
+        XCTAssertLessThanOrEqual(firstUpcoming.frame.maxX, app.windows.firstMatch.frame.maxX - 40)
         let summaries = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", ".summary"))
         XCTAssertGreaterThanOrEqual(summaries.count, 1)
         XCTAssertTrue(
@@ -323,6 +342,15 @@ final class PadWatchUITests: XCTestCase {
         let refreshCaption = app.descendants(matching: .any)["home.refresh.caption"]
         XCTAssertTrue(refreshCaption.waitForExistence(timeout: 3))
         XCTAssertEqual(refreshCaption.label, "Refresh")
+        let readout = app.descendants(matching: .any)["home.conditionsReadout"]
+        XCTAssertTrue(readout.waitForExistence(timeout: 3))
+        XCTAssertTrue(readout.label.contains("°F") || readout.label.contains("mph"), readout.label)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(readout.waitForExistence(timeout: 3))
+        XCTAssertTrue(
+            readout.label.contains("°F") || readout.label.contains("mph") || readout.label.contains("Hwy 4"),
+            readout.label
+        )
         XCTAssertEqual(refresh.frame.width, refreshFrame.width, accuracy: 1.5)
         XCTAssertEqual(refresh.frame.height, refreshFrame.height, accuracy: 1.5)
         XCTAssertEqual(brand.frame.origin.x, brandFrame.origin.x, accuracy: 1.5)

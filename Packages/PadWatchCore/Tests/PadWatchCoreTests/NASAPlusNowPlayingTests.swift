@@ -64,7 +64,7 @@ final class NASAPlusNowPlayingTests: XCTestCase {
             "Now playing: Cosmic Dawn: The Untold Story of the James Webb Space Telescope"
         )
         XCTAssertEqual(preview.programTitle, "Cosmic Dawn: The Untold Story of the James Webb Space Telescope")
-        XCTAssertEqual(preview.upNextLine, "Up next: U.S. Spacewalk 104 · THU DEC 31 · 10:00 PM")
+        XCTAssertEqual(preview.upNextLine, "Up next: U.S. Spacewalk 104 · Thursday, December 31 · 10:00 PM GMT")
         XCTAssertFalse(preview.nowPlayingLine.contains("U.S. Spacewalk 104"))
         XCTAssertFalse(preview.programTitle.contains("U.S. Spacewalk 104"))
         XCTAssertTrue(preview.detail.isEmpty)

@@ -205,7 +205,7 @@ final class HomeRedesignCopyTests: XCTestCase {
         )
         XCTAssertFalse(preview.isLive)
         XCTAssertEqual(preview.headline, "Standing by")
-        XCTAssertEqual(preview.detail, "Next up: Starship Flight Test · THU DEC 31 · 10:00 PM")
+        XCTAssertEqual(preview.detail, "Next up: Starship Flight Test · Thursday, December 31 · 10:00 PM GMT")
         XCTAssertEqual(preview.hint, "Press Select for standby info")
 
         let undated = Launch(id: "hero", name: "Starship Flight Test", provider: "SpaceX", status: .tbd)
@@ -228,7 +228,7 @@ final class HomeRedesignCopyTests: XCTestCase {
                 now: now,
                 timeZone: chicago
             ),
-            "SPACEX · SAT DEC 26 · 12:00 PM"
+            "SPACEX · Saturday, December 26 · 12:00 PM CST"
         )
         XCTAssertEqual(
             HomeUpcomingCopy.eyebrow(
@@ -237,11 +237,66 @@ final class HomeRedesignCopyTests: XCTestCase {
                 now: now,
                 timeZone: chicago
             ),
-            "NASA+ · THU DEC 24 · 12:00 PM"
+            "NASA+ · Thursday, December 24 · 12:00 PM CST"
         )
         XCTAssertEqual(
             HomeUpcomingCopy.eyebrow(provider: "SpaceX", net: nil, now: now, timeZone: chicago),
             "SPACEX · TBD"
+        )
+    }
+
+    func testUpcomingEyebrowsSpellFullWeekdayMonthAndLocalTimeZone() {
+        let net = Fixture.date("2027-01-08T23:02:00Z")
+        let now = Fixture.date("2026-12-31T18:00:00Z")
+        let chicago = TimeZone(identifier: "America/Chicago")!
+        let eastern = TimeZone(identifier: "America/New_York")!
+        let pacific = TimeZone(identifier: "America/Los_Angeles")!
+
+        XCTAssertEqual(
+            HomeUpcomingCopy.eyebrow(provider: "SpaceX", net: net, now: now, timeZone: chicago),
+            "SPACEX · Friday, January 8 · 5:02 PM CST"
+        )
+        XCTAssertEqual(
+            HomeUpcomingCopy.eyebrow(provider: "SpaceX", net: net, now: now, timeZone: eastern),
+            "SPACEX · Friday, January 8 · 6:02 PM EST"
+        )
+        XCTAssertEqual(
+            HomeUpcomingCopy.eyebrow(provider: "SpaceX", net: net, now: now, timeZone: pacific),
+            "SPACEX · Friday, January 8 · 3:02 PM PST"
+        )
+        XCTAssertFalse(
+            HomeUpcomingCopy.localWhen(net, timeZone: chicago).contains("FRI")
+        )
+        XCTAssertTrue(HomeUpcomingCopy.localWhen(net, timeZone: .autoupdatingCurrent).contains(","))
+    }
+
+    func testNonStarbaseTopBarReadoutIncludesPadAndAirspace() {
+        let conditions = StarbaseConditions(
+            surface: FeedSnapshot(
+                value: SurfaceWeather(
+                    stationID: "KXMR",
+                    summary: "Clear",
+                    temperatureFahrenheit: 67,
+                    windSpeedMPH: 16,
+                    windDirectionDegrees: 0,
+                    visibilityMiles: 10
+                ),
+                lastUpdated: Date(),
+                state: .fresh,
+                message: nil
+            ),
+            upperWinds: .loading,
+            beachAccess: .loading,
+            airspace: FeedSnapshot(
+                value: AirspaceStatus(activeCount: 0, launchHazardActive: false, summary: "No Cape Canaveral-area TFR", notices: []),
+                lastUpdated: Date(),
+                state: .fresh,
+                message: nil
+            )
+        )
+        XCTAssertEqual(
+            StarbaseReadout.topBarLine(conditions: conditions, site: .capeCanaveral, padName: "Space Launch Complex 40"),
+            "67°F · N 16 mph · SLC-40 · No TFR · 10 mi Vis"
         )
     }
 }
