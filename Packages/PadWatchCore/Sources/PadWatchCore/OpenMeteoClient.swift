@@ -5,10 +5,26 @@ public struct OpenMeteoClient: Sendable {
     public static let freshTTL: TimeInterval = 5 * 60
 
     public static var forecastURL: URL {
+        forecastURL(
+            latitude: StarbaseSite.latitude,
+            longitude: StarbaseSite.longitude,
+            timeZoneIdentifier: StarbaseSite.timeZoneIdentifier,
+            precise: false
+        )
+    }
+
+    public static func forecastURL(
+        latitude: Double,
+        longitude: Double,
+        timeZoneIdentifier: String,
+        precise: Bool = true
+    ) -> URL {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
+        let lat = precise ? LaunchSite.starbase.coordinate(latitude) : StarbaseSite.coordinate(latitude)
+        let lon = precise ? LaunchSite.starbase.coordinate(longitude) : StarbaseSite.coordinate(longitude)
         components.queryItems = [
-            URLQueryItem(name: "latitude", value: StarbaseSite.coordinate(StarbaseSite.latitude)),
-            URLQueryItem(name: "longitude", value: StarbaseSite.coordinate(StarbaseSite.longitude)),
+            URLQueryItem(name: "latitude", value: lat),
+            URLQueryItem(name: "longitude", value: lon),
             URLQueryItem(name: "current", value: "wind_speed_10m,wind_direction_10m,wind_gusts_10m"),
             URLQueryItem(
                 name: "hourly",
@@ -16,7 +32,7 @@ public struct OpenMeteoClient: Sendable {
             ),
             URLQueryItem(name: "wind_speed_unit", value: "kn"),
             URLQueryItem(name: "forecast_days", value: "1"),
-            URLQueryItem(name: "timezone", value: StarbaseSite.timeZoneIdentifier)
+            URLQueryItem(name: "timezone", value: timeZoneIdentifier)
         ]
         return components.url!
     }
@@ -26,6 +42,8 @@ public struct OpenMeteoClient: Sendable {
     public var forecastURL: URL
     public var now: @Sendable () -> Date
     public var freshTTL: TimeInterval
+    public var cacheKey: String
+    public var timeZone: TimeZone
 
     public init(
         http: any HTTPFetching,
@@ -39,22 +57,45 @@ public struct OpenMeteoClient: Sendable {
         self.forecastURL = forecastURL
         self.now = now
         self.freshTTL = freshTTL
+        self.cacheKey = Self.cacheKey
+        self.timeZone = StarbaseSite.timeZone
+    }
+
+    public init(
+        site: LaunchSite,
+        http: any HTTPFetching,
+        cache: any ResponseCaching,
+        now: @escaping @Sendable () -> Date = { Date() },
+        freshTTL: TimeInterval = OpenMeteoClient.freshTTL
+    ) {
+        self.http = http
+        self.cache = cache
+        self.forecastURL = Self.forecastURL(
+            latitude: site.latitude,
+            longitude: site.longitude,
+            timeZoneIdentifier: site.timeZoneIdentifier,
+            precise: true
+        )
+        self.now = now
+        self.freshTTL = freshTTL
+        self.cacheKey = site.windsCacheKey
+        self.timeZone = site.timeZone
     }
 
     public func cached() -> FeedSnapshot<WindProfile>? {
-        RevalidatingLoader(cache: cache, now: now).cached(key: Self.cacheKey, ttl: freshTTL)
+        RevalidatingLoader(cache: cache, now: now).cached(key: cacheKey, ttl: freshTTL)
     }
 
     public func load(forceRevalidate: Bool = false) async -> FeedSnapshot<WindProfile> {
         await RevalidatingLoader(cache: cache, now: now).load(
-            key: Self.cacheKey,
+            key: cacheKey,
             ttl: freshTTL,
             forceRevalidate: forceRevalidate
         ) {
             let request = URLRequest(url: forecastURL)
             let (data, response) = try await http.data(for: request)
             let body = try HTTP.validate(response, data: data)
-            return try OpenMeteoParser.profile(from: body, timeZone: StarbaseSite.timeZone)
+            return try OpenMeteoParser.profile(from: body, timeZone: timeZone)
         }
     }
 }

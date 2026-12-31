@@ -38,6 +38,7 @@ struct HomeView: View {
     @ScaledMetric(relativeTo: .footnote) private var tileLineMetric: CGFloat = 24
     @ScaledMetric(relativeTo: .caption) private var tileFreshnessMetric: CGFloat = 19
     @ScaledMetric(relativeTo: .title3) private var upcomingNameMetric: CGFloat = 28
+    @ScaledMetric(relativeTo: .caption) private var upcomingSummaryMetric: CGFloat = 19
 
     var body: some View {
         NavigationStack {
@@ -110,7 +111,8 @@ struct HomeView: View {
                 now: Date()
             ),
             nasaEvents: model.nasaPlusEvents,
-            now: Date()
+            now: Date(),
+            timeZone: .autoupdatingCurrent
         )
     }
 
@@ -201,7 +203,7 @@ struct HomeView: View {
     private func topBar(_ metrics: HomeLayoutMetrics) -> some View {
         HomeTopBar(
             streams: model.streams,
-            conditionsLine: StarbaseReadout.topBarLine(conditions: model.conditions),
+            conditionsLine: StarbaseReadout.topBarLine(conditions: model.conditions, site: model.launchSite),
             nasaPreview: NASAPlusPreviewCopy.make(
                 stream: nasaPlusStream,
                 events: model.nasaPlusEvents
@@ -246,6 +248,7 @@ struct HomeView: View {
         HomeUpcomingGrid(
             items: items,
             nameSize: homeFontSize(upcomingNameMetric, layout: metrics),
+            summarySize: homeFontSize(upcomingSummaryMetric, layout: metrics),
             sectionSize: homeFontSize(sectionMetric, layout: metrics),
             focus: $focus
         )
@@ -254,6 +257,8 @@ struct HomeView: View {
     private func conditionsStrip(_ metrics: HomeLayoutMetrics) -> some View {
         HomeConditionsGrid(
             conditions: model.conditions,
+            site: model.launchSite,
+            padName: model.hero?.pad,
             sectionSize: homeFontSize(sectionMetric, layout: metrics),
             titleSize: homeFontSize(16, layout: metrics),
             valueSize: homeFontSize(24, layout: metrics),
@@ -261,7 +266,7 @@ struct HomeView: View {
             freshnessSize: homeFontSize(14, layout: metrics),
             surfaceLines: surfaceLines,
             windsLines: windsLines,
-            beachLines: beachLines,
+            thirdTileLines: thirdTileLines,
             visibilityLines: visibilityLines,
             tileFallback: tileFallback,
             focus: $focus
@@ -283,17 +288,21 @@ struct HomeView: View {
         return levels.isEmpty ? ["1000–500 hPa"] : Array(levels)
     }
 
-    private var beachLines: [String] {
-        guard let access = model.conditions.beachAccess.value else { return [] }
-        var lines = [access.roadLine]
-        if let window = access.compactWindowLine {
-            lines.append(window)
-        }
-        return lines
+    private var thirdTileLines: [String] {
+        LaunchWeatherConditionsCopy.thirdTileLines(
+            site: model.launchSite,
+            beach: model.conditions.beachAccess.value,
+            airspace: model.conditions.airspace.value
+        )
     }
 
     private var visibilityLines: [String] {
-        guard let weather = model.conditions.surface.value else { return ["NWS KBRO"] }
+        guard let weather = model.conditions.surface.value else {
+            if let station = model.launchSite.nwsStationID {
+                return ["NWS \(station)"]
+            }
+            return ["NWS"]
+        }
         return [weather.visibilityStatusLine]
     }
 
@@ -784,6 +793,8 @@ struct ConditionTile: View {
 
 private struct HomeConditionsGrid: View {
     var conditions: StarbaseConditions
+    var site: LaunchSite
+    var padName: String?
     var sectionSize: CGFloat
     var titleSize: CGFloat
     var valueSize: CGFloat
@@ -791,7 +802,7 @@ private struct HomeConditionsGrid: View {
     var freshnessSize: CGFloat
     var surfaceLines: [String]
     var windsLines: [String]
-    var beachLines: [String]
+    var thirdTileLines: [String]
     var visibilityLines: [String]
     var tileFallback: (FeedLoadState) -> String
     var focus: FocusState<HomeFocus?>.Binding
@@ -799,12 +810,20 @@ private struct HomeConditionsGrid: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: layout.headerStackSpacing * 2) {
-            Text("Starbase Conditions")
-                .font(.system(size: sectionSize, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .accessibilityIdentifier("home.conditionsHeading")
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(LaunchWeatherConditionsCopy.sectionTitle)
+                    .font(.system(size: sectionSize, weight: .semibold))
+                    .foregroundStyle(Theme.primaryText)
+                    .lineLimit(1)
+                Text("· \(site.displayName)")
+                    .font(.system(size: sectionSize, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+            }
+            .minimumScaleFactor(0.75)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("home.conditionsHeading")
+            .accessibilityLabel(LaunchWeatherConditionsCopy.heading(site: site))
             Grid(alignment: .topLeading, horizontalSpacing: layout.conditionGridSpacing, verticalSpacing: layout.conditionGridSpacing) {
                 GridRow {
                 conditionButton(id: "surface") {
@@ -838,11 +857,17 @@ private struct HomeConditionsGrid: View {
                 conditionButton(id: "beach") {
                     ConditionTile(
                         identifier: "home.condition.beach",
-                        title: "Beach & road",
-                        value: conditions.beachAccess.value?.summaryLine ?? tileFallback(conditions.beachAccess.state),
-                        lines: beachLines,
-                        snapshot: conditions.beachAccess.lastUpdated,
-                        state: conditions.beachAccess.state,
+                        title: LaunchWeatherConditionsCopy.thirdTileTitle(site: site),
+                        value: LaunchWeatherConditionsCopy.thirdTileValue(
+                            site: site,
+                            pad: padName,
+                            beach: conditions.beachAccess.value,
+                            airspace: conditions.airspace.value,
+                            fallback: tileFallback(site.isStarbase ? conditions.beachAccess.state : conditions.airspace.state)
+                        ),
+                        lines: thirdTileLines,
+                        snapshot: site.isStarbase ? conditions.beachAccess.lastUpdated : conditions.airspace.lastUpdated,
+                        state: site.isStarbase ? conditions.beachAccess.state : conditions.airspace.state,
                         titleSize: titleSize,
                         valueSize: valueSize,
                         lineSize: lineSize,
@@ -884,6 +909,7 @@ private struct HomeConditionsGrid: View {
 private struct HomeUpcomingGrid: View {
     var items: [HomeUpcomingItem]
     var nameSize: CGFloat
+    var summarySize: CGFloat
     var sectionSize: CGFloat
     var focus: FocusState<HomeFocus?>.Binding
     @Environment(\.homeLayout) private var layout
@@ -899,21 +925,29 @@ private struct HomeUpcomingGrid: View {
             LazyVGrid(columns: layout.upcomingGridItems, alignment: .leading, spacing: layout.upcomingGridSpacing) {
                 ForEach(items) { item in
                     Button(action: {}) {
-                        UpcomingLaunchCard(item: item, nameSize: nameSize)
+                        UpcomingLaunchCard(item: item, nameSize: nameSize, summarySize: summarySize)
                     }
                     .liquidGlassCardButton(cornerRadius: CGFloat(layout.conditionCardCornerRadius))
                     .focused(focus, equals: .upcoming(item.id))
                     .accessibilityIdentifier("home.upcoming.\(item.id)")
-                    .accessibilityLabel("\(item.eyebrow), \(item.title)")
+                    .accessibilityLabel(upcomingAccessibilityLabel(item))
                 }
             }
         }
+    }
+
+    private func upcomingAccessibilityLabel(_ item: HomeUpcomingItem) -> String {
+        if let subtitle = item.subtitle, !subtitle.isEmpty {
+            return "\(item.eyebrow), \(item.title), \(subtitle)"
+        }
+        return "\(item.eyebrow), \(item.title)"
     }
 }
 
 private struct UpcomingLaunchCard: View {
     var item: HomeUpcomingItem
     var nameSize: CGFloat
+    var summarySize: CGFloat
     @Environment(\.homeLayout) private var layout
     @Environment(\.isFocused) private var isFocused
 
@@ -930,6 +964,15 @@ private struct UpcomingLaunchCard: View {
                 .foregroundStyle(isFocused ? Color.white : Theme.primaryText)
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
+            if let subtitle = item.subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: summarySize, weight: .regular))
+                    .foregroundStyle(isFocused ? Color.white.opacity(0.86) : Color.white.opacity(0.72))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .truncationMode(.tail)
+                    .accessibilityIdentifier("home.upcoming.\(item.id).summary")
+            }
         }
         .padding(layout.conditionCardPadding)
         .frame(maxWidth: .infinity, minHeight: layout.upcomingCardMinHeight, alignment: .topLeading)

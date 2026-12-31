@@ -7,7 +7,7 @@ import Foundation
 /// under the 15 request/hour free tier. Detailed mode includes webcast metadata
 /// (`vid_urls` / `vidURLs` and `webcast_live`). YouTube and web-player URLs are ignored.
 public struct LaunchLibraryClient: Sendable {
-    public static let cacheKey = "ll2.upcoming.spacex.detailed.v2"
+    public static let cacheKey = "ll2.upcoming.spacex.detailed.v4"
     /// 7 minutes. Stays inside the 5–10 minute cache window.
     public static let freshTTL: TimeInterval = 7 * 60
     public static let upcomingURL = URLLiteral.make(
@@ -107,9 +107,13 @@ private struct LL2LaunchDTO: Decodable {
             providerID: launchServiceProvider?.id,
             vehicle: rocket?.configuration?.name,
             mission: mission?.name,
+            missionDescription: mission?.description,
+            missionType: mission?.type,
             orbit: mission?.orbit?.abbrev ?? mission?.orbit?.name,
             pad: pad?.name,
             location: pad?.location?.name,
+            padLatitude: pad?.coordinateLatitude,
+            padLongitude: pad?.coordinateLongitude,
             net: net.flatMap(FeedCoding.date(from:)),
             windowStart: windowStart.flatMap(FeedCoding.date(from:)),
             windowEnd: windowEnd.flatMap(FeedCoding.date(from:)),
@@ -167,6 +171,8 @@ private struct LL2ProviderDTO: Decodable {
 
 private struct LL2MissionDTO: Decodable {
     var name: String?
+    var description: String?
+    var type: String?
     var orbit: LL2OrbitDTO?
 }
 
@@ -185,7 +191,39 @@ private struct LL2ConfigurationDTO: Decodable {
 
 private struct LL2PadDTO: Decodable {
     var name: String?
+    var latitude: FlexibleDouble?
+    var longitude: FlexibleDouble?
     var location: LL2LocationDTO?
+
+    var coordinateLatitude: Double? { latitude?.value }
+    var coordinateLongitude: Double? { longitude?.value }
+}
+
+/// Launch Library 2.2.0 may encode coordinates as JSON strings or numbers.
+struct FlexibleDouble: Decodable, Equatable {
+    var value: Double?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            value = nil
+            return
+        }
+        if let number = try? container.decode(Double.self) {
+            value = number
+            return
+        }
+        if let integer = try? container.decode(Int.self) {
+            value = Double(integer)
+            return
+        }
+        if let string = try? container.decode(String.self) {
+            let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+            value = trimmed.isEmpty ? nil : Double(trimmed)
+            return
+        }
+        value = nil
+    }
 }
 
 private struct LL2LocationDTO: Decodable {

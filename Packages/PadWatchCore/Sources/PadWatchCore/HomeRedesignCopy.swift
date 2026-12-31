@@ -6,10 +6,10 @@ public enum HomeStreamID {
     public static let nasaPlus = "nasa-plus"
 }
 
-/// Compact top-bar Starbase readout. Wind is always miles per hour.
+/// Compact top-bar launch-site readout. Wind is always miles per hour.
 public enum StarbaseReadout {
     /// Example: `74°F · SE 14 mph · Hwy 4 Open · 10 mi Vis`.
-    public static func topBarLine(conditions: StarbaseConditions) -> String {
+    public static func topBarLine(conditions: StarbaseConditions, site: LaunchSite = .starbase) -> String {
         var parts: [String] = []
         if let weather = conditions.surface.value {
             if let temperature = weather.temperatureFahrenheit {
@@ -21,13 +21,13 @@ public enum StarbaseReadout {
         } else if let wind = windReadout(surface: nil, upper: conditions.upperWinds.value) {
             parts.append(wind)
         }
-        if let access = conditions.beachAccess.value {
+        if site.isStarbase, let access = conditions.beachAccess.value {
             parts.append(access.roadLine)
         }
         if let weather = conditions.surface.value, weather.visibilityMiles != nil {
             parts.append("\(weather.visibilityHeadline) Vis")
         }
-        return parts.isEmpty ? "Starbase conditions" : parts.joined(separator: " · ")
+        return parts.isEmpty ? "Launch weather conditions" : parts.joined(separator: " · ")
     }
 
     /// Surface wind is already mph. Upper-air knots convert cleanly when surface wind is missing.
@@ -299,37 +299,50 @@ public struct HomeUpcomingItem: Equatable, Identifiable, Sendable {
     public var id: String
     public var eyebrow: String
     public var title: String
+    /// Compact mission purpose or NASA+ blurb shown under the title.
+    public var subtitle: String?
 
-    public init(id: String, eyebrow: String, title: String) {
+    public init(id: String, eyebrow: String, title: String, subtitle: String? = nil) {
         self.id = id
         self.eyebrow = eyebrow
         self.title = title
+        self.subtitle = subtitle
     }
 }
 
 public enum HomeUpcomingCopy {
-    /// `SPACEX · IN 3 DAYS`, `NASA+ · IN 1 DAY`, or `SPACEX · TODAY`.
-    public static func eyebrow(provider: String, net: Date?, now: Date) -> String {
+    /// `SPACEX · FRI JAN 8 · 5:02 PM`, `NASA+ · SAT JAN 9 · 8:45 PM`, or `SPACEX · TBD`.
+    public static func eyebrow(
+        provider: String,
+        net: Date?,
+        now _: Date,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
         let label = provider.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard let net else { return "\(label) · TBD" }
-        let interval = net.timeIntervalSince(now)
-        if interval <= 0 {
-            return "\(label) · TODAY"
-        }
-        let days = Int(interval / 86_400)
-        if days <= 0 {
-            return "\(label) · TODAY"
-        }
-        if days == 1 {
-            return "\(label) · IN 1 DAY"
-        }
-        return "\(label) · IN \(days) DAYS"
+        return "\(label) · \(localWhen(net, timeZone: timeZone))"
+    }
+
+    /// Viewer-local weekday, date, and clock such as `FRI JAN 8 · 5:02 PM`.
+    public static func localWhen(_ date: Date, timeZone: TimeZone) -> String {
+        let weekday = DateFormatter()
+        weekday.locale = Locale(identifier: "en_US_POSIX")
+        weekday.timeZone = timeZone
+        weekday.dateFormat = "EEE MMM d"
+
+        let time = DateFormatter()
+        time.locale = Locale(identifier: "en_US_POSIX")
+        time.timeZone = timeZone
+        time.dateFormat = "h:mm a"
+
+        return "\(weekday.string(from: date).uppercased()) · \(time.string(from: date))"
     }
 
     public static func items(
         launches: [Launch],
         nasaEvents: [StreamCatalogEntry],
         now: Date,
+        timeZone: TimeZone = .autoupdatingCurrent,
         limit: Int = 2
     ) -> [HomeUpcomingItem] {
         var rows: [(Date, HomeUpcomingItem)] = []
@@ -339,8 +352,9 @@ public enum HomeUpcomingCopy {
                 date,
                 HomeUpcomingItem(
                     id: "spacex-\(launch.id)",
-                    eyebrow: eyebrow(provider: "SpaceX", net: launch.net, now: now),
-                    title: launch.name
+                    eyebrow: eyebrow(provider: "SpaceX", net: launch.net, now: now, timeZone: timeZone),
+                    title: launch.name,
+                    subtitle: launch.missionSummary
                 )
             ))
         }
@@ -359,8 +373,9 @@ public enum HomeUpcomingCopy {
                 start ?? .distantFuture,
                 HomeUpcomingItem(
                     id: event.id,
-                    eyebrow: eyebrow(provider: "NASA+", net: start, now: now),
-                    title: event.title
+                    eyebrow: eyebrow(provider: "NASA+", net: start, now: now, timeZone: timeZone),
+                    title: event.title,
+                    subtitle: nasaSummary(event)
                 )
             ))
         }
@@ -369,6 +384,23 @@ public enum HomeUpcomingCopy {
             return lhs.1.id < rhs.1.id
         }
         return Array(sorted.prefix(max(limit, 0)).map(\.1))
+    }
+
+    /// NASA+ cards reuse the same short subtitle slot as SpaceX mission purpose.
+    static func nasaSummary(_ event: StreamCatalogEntry) -> String? {
+        if let description = MissionPurpose.concisePhrase(from: event.description) {
+            return description
+        }
+        guard let subtitle = event.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !subtitle.isEmpty else {
+            return nil
+        }
+        if subtitle.caseInsensitiveCompare("NASA+") == .orderedSame {
+            return nil
+        }
+        if subtitle.contains("T"), subtitle.contains(":") {
+            return nil
+        }
+        return MissionPurpose.concisePhrase(from: subtitle)
     }
 }
 

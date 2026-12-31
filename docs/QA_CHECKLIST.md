@@ -31,13 +31,13 @@ Locked checks before a TestFlight or App Store submission. A row is done only wh
 - [ ] Forcing one feed to fail leaves the other three on screen with their previous values.
 - [ ] A stale tile is labeled as cached and does not blank a fresh sibling.
 - [ ] Pulling the app forward again refreshes each feed on its own TTL. A failed refresh keeps the last good payload and its original timestamp.
-- [ ] Leaving Liftoff TV on Home for more than 5 minutes updates Starbase Conditions and the launch schedule (including a NET slip) without relaunching. A quick trip to the Apple TV home screen does not stack extra refreshes.
+- [ ] Leaving Liftoff TV on Home for more than 5 minutes updates Launch Weather Conditions and the launch schedule (including a NET slip) without relaunching. A quick trip to the Apple TV home screen does not stack extra refreshes.
 
 ## Siri Remote focus and Menu stack
 
 - [ ] Cold launch focuses Watch Live. Select opens the player when SpaceX is live, or the SpaceX standby modal when SpaceX is standing by.
 - [ ] Dismissing the player returns focus to the control that opened it: Watch Live, or the specific stream pill.
-- [ ] About and Refresh sit at the top-right after the 24 pt Starbase readout as fixed circular buttons. Focusing either one shows an 18–20 pt caption below the circle and does not shift the top bar. At 1080p the Upcoming row and the four Starbase Conditions tiles sit inside the safe area with a uniform 36 pt gap and no dead space between those sections.
+- [ ] About and Refresh sit at the top-right after the 24 pt Starbase readout as fixed circular buttons. Focusing either one shows an 18–20 pt caption below the circle and does not shift the top bar. At 1080p the Upcoming row and the four Launch Weather Conditions tiles sit inside the safe area with a uniform 36 pt gap and no dead space between those sections.
 - [ ] Home shows the Pad 2 at Midnight standby background whenever SpaceX is not playing live, with a left readability scrim and a bottom fade into black. Focusing NASA+ shows the Now Playing preview with no technical stream badges.
 - [ ] Focused Watch Live, SpaceX / NASA+ pills, Refresh / About, Upcoming, and Conditions cards use the monochrome Focused Liquid Glass treatment.
 - [ ] Play/Pause toggles the current item. Menu closes an overlay first, then leaves the player, then leaves Home for the Apple TV home screen.

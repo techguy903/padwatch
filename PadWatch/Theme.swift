@@ -22,6 +22,7 @@ enum Theme {
     static let hairline = Color.white.opacity(0.18)
     static let primaryText = Color(hex: 0xF0F0FA)
     static let muted = Color(hex: 0xA1A1AA)
+    static let secondaryText = muted
     static let quiet = Color(hex: 0x71767B)
     /// Kept for player chrome that still reads `Theme.accent`. Home uses monochrome glass.
     static let accent = Color(hex: 0x1D9BF0)
@@ -72,14 +73,14 @@ enum LegalCopy {
 
     static let aboutSummary = """
     Liftoff TV is built for the big screen. Live launch streams, real-time T-minus \
-    countdowns in your local time zone, and live Starbase pad and weather conditions \
+    countdowns in your local time zone, and live launch weather conditions \
     come together in one clean Apple TV experience.
     """
 
     static let aboutHighlights = [
         "Watch live launch coverage from the couch, with a picture that stays on the TV.",
         "Follow the countdown and NET time in the time zone set on this Apple TV.",
-        "See Starbase pad, weather, beach, and visibility conditions at a glance."
+        "See launch weather conditions, winds, pad airspace, and visibility at a glance."
     ]
 }
 

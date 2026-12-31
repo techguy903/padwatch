@@ -2,11 +2,13 @@
 
 Paste-ready copy for the tvOS listing. The product name is Liftoff TV. The bundle id is `com.padwatch.tvos`. Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Do not add SpaceX, Starship, Falcon, NASA, or a SpaceX or NASA logo to the name, subtitle, icon, or keywords.
 
-Support URL: `https://github.com/techguy903/padwatch`
+Marketing URL: `https://liftoff.alexraybeard.com`
 
-Privacy Policy URL: `https://github.com/techguy903/padwatch`
+Support URL: `https://liftoff.alexraybeard.com/support`
 
-The repository README links to `docs/PRIVACY_POLICY.md`.
+Privacy Policy URL: `https://liftoff.alexraybeard.com/privacy`
+
+The live privacy policy is published at the Privacy Policy URL. The repository README still links to `docs/PRIVACY_POLICY.md`.
 
 ## Listing
 
@@ -78,7 +80,7 @@ https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-
 
 That stream is a free public HLS master. The reviewer does not need an account, a token, or a special network entitlement beyond ordinary https. On launch the app also fetches the hosted catalog at https://padwatch-catalog.alexbeard903.workers.dev/streams.json. Launch Broadcast ships with a null URL and stays on standby until that catalog, a discovered live direct https HLS address, or a media key provides a playable stream. A catalog entry with a direct https .m3u8 and initiallyLive true plays without a token. Watch Live then prefers that live launch stream; otherwise it plays NASA+.
 
-About, beside Watch Live, shows the unofficial disclaimer and a short description of the Apple TV experience. There is no token field and no stream catalog field on that screen. NASA+ playback needs no account.
+About, beside Watch Live, shows the unofficial disclaimer and a short description of the Apple TV experience. A non-focusable Support & Feedback footer at the bottom of About shows a QR code for https://liftoff.alexraybeard.com/support. There is no token field and no stream catalog field on that screen. NASA+ playback needs no account.
 
 Other network calls are free public feeds, each cached on its own: Launch Library 2 (ll.thespacedevs.com) for the countdown and webcast metadata, api.weather.gov, api.open-meteo.com, the beach and road page at starbase.texas.gov, the FAA TFR list at tfr.faa.gov, and SpaceX public launch webcast metadata. The app does not call a paid API.
 

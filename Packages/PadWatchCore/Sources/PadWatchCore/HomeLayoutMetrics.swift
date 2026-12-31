@@ -83,7 +83,7 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     public var conditionCardPadding: Double
     public var conditionCardCornerRadius: Double
 
-    /// Two-column Upcoming row that sits below Starbase Conditions.
+    /// Two-column Upcoming row that sits below Launch Weather Conditions.
     public var upcomingColumnCount: Int
     public var upcomingAdaptiveMinimum: Double
     public var upcomingCardMinHeight: Double
@@ -180,15 +180,15 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
         let homeBlockSpacing = space(36)
         let heroTopGap = space(152)
         let conditionCardMinHeight = size(150) * verticalCompression
-        let upcomingCardMinHeight = size(142) * verticalCompression
-        let upcomingSectionReservedHeight = type(18) + space(8) + upcomingCardMinHeight
+        let upcomingCardMinHeight = size(168) * verticalCompression
+        let upcomingSectionReservedHeight = type(22) + space(8) + upcomingCardMinHeight
             + (upcomingColumnCount == 1 ? upcomingCardMinHeight + upcomingGridSpacing : 0)
         let visibleUpcomingCount = max(upcomingLaunchCount, 0)
         let conditionsSectionReservedHeight = type(22) + space(8) + conditionCardMinHeight
             * Double(conditionColumnCount == 4 ? 1 : (conditionColumnCount == 2 ? 2 : 4))
             + (conditionColumnCount == 4 ? 0 : conditionGridSpacing * Double(conditionColumnCount == 2 ? 1 : 3))
 
-        // 1080p Home keeps the top bar, hero, Upcoming, and Starbase Conditions
+        // 1080p Home keeps the top bar, hero, Upcoming, and Launch Weather Conditions
         // inside the safe area with a uniform 36 pt rhythm and no dead fold gap.
         let estimatedCurrentHomeHeight =
             verticalMargin * 2
@@ -277,6 +277,6 @@ public struct HomeLayoutMetrics: Equatable, Sendable {
     private static func uncompressedEstimate(scale: Double) -> Double {
         // Height of the live Home dashboard at this type scale, excluding margins
         // and the below-the-fold Upcoming row.
-        (56 + 152 + 18 + 12 + 72 + 12 + 28 + 8 + 22 + 8 + 56 + 36 + 18 + 8 + 142 + 36 + 22 + 8 + 150) * scale
+        (56 + 152 + 18 + 12 + 72 + 12 + 28 + 8 + 22 + 8 + 56 + 36 + 22 + 8 + 168 + 36 + 22 + 8 + 150) * scale
     }
 }

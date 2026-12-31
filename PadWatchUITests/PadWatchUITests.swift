@@ -51,7 +51,29 @@ final class PadWatchUITests: XCTestCase {
         let conditionsHeading = app.descendants(matching: .any)["home.conditionsHeading"]
         XCTAssertTrue(conditionsHeading.waitForExistence(timeout: 3))
         XCTAssertTrue(conditionsHeading.isHittable)
+        XCTAssertTrue(
+            conditionsHeading.label.contains("Launch Weather Conditions"),
+            conditionsHeading.label
+        )
+        XCTAssertFalse(conditionsHeading.label.contains("Starbase Conditions"))
         XCTAssertTrue(app.staticTexts["Upcoming Launches"].exists)
+        let upcomingCards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "home.upcoming."))
+        XCTAssertGreaterThanOrEqual(upcomingCards.count, 1)
+        let summaries = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", ".summary"))
+        XCTAssertGreaterThanOrEqual(summaries.count, 1)
+        XCTAssertTrue(
+            app.staticTexts["Space Force Starshield satellites"].waitForExistence(timeout: 3)
+                || summaries.element(boundBy: 0).label.contains("Starshield")
+        )
+        XCTAssertGreaterThanOrEqual(summaries.count, 2)
+        let firstSummary = summaries.element(boundBy: 0).label
+        let secondSummary = summaries.element(boundBy: 1).label
+        XCTAssertEqual(firstSummary, "Space Force Starshield satellites")
+        XCTAssertEqual(secondSummary, "Space Force Starshield satellites")
+        XCTAssertTrue(app.staticTexts["USSF-494"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["USSF-xxx (\"R-10\")"].waitForExistence(timeout: 3))
+        let upcomingLabels = upcomingCards.allElementsBoundByIndex.map(\.label)
+        XCTAssertGreaterThanOrEqual(Set(upcomingLabels).count, 2, upcomingLabels.joined(separator: " | "))
         XCTAssertTrue(app.descendants(matching: .any)["home.conditions"].waitForExistence(timeout: 3))
         for name in ["surface", "winds", "beach", "visibility"] {
             let tile = app.descendants(matching: .any)["home.condition.\(name)"]
@@ -137,6 +159,64 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertFalse(app.textFields["settings.catalogField"].exists)
         XCTAssertFalse(app.staticTexts["X API bearer token"].exists)
         XCTAssertFalse(app.staticTexts["Stream catalog URL"].exists)
+    }
+
+    func testAboutSheetShowsSupportQRFooterWithoutClipping() {
+        let app = launch()
+        let watchLive = app.buttons["home.watchLive"]
+        XCTAssertTrue(watchLive.waitForExistence(timeout: 10))
+
+        let settings = app.buttons["home.settings"]
+        XCTAssertTrue(moveFocus(to: settings, pressing: .up) || moveFocus(to: settings, pressing: .right))
+        XCUIRemote.shared.press(.select)
+
+        let disclaimer = app.staticTexts["settings.disclaimer"]
+        XCTAssertTrue(disclaimer.waitForExistence(timeout: 5))
+        XCTAssertTrue(disclaimer.label.contains("Unofficial"))
+        XCTAssertTrue(disclaimer.label.contains("not affiliated"))
+        XCTAssertTrue(app.descendants(matching: .any)["settings.aboutSummary"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["See launch weather conditions, winds, pad airspace, and visibility at a glance."].waitForExistence(timeout: 3))
+
+        let footer = app.descendants(matching: .any)["settings.supportFooter"]
+        XCTAssertTrue(footer.waitForExistence(timeout: 5))
+        XCTAssertFalse(footer.hasFocus)
+
+        let title = app.staticTexts["settings.supportTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        XCTAssertEqual(title.label, "Support & Feedback")
+        XCTAssertFalse(title.hasFocus)
+
+        let caption = app.staticTexts["settings.supportCaption"]
+        XCTAssertTrue(caption.waitForExistence(timeout: 3))
+        XCTAssertEqual(caption.label, "Scan or visit liftoff.alexraybeard.com/support")
+        XCTAssertFalse(caption.hasFocus)
+
+        let qr = app.descendants(matching: .any)["settings.supportQR"]
+        XCTAssertTrue(qr.waitForExistence(timeout: 3))
+        XCTAssertFalse(qr.hasFocus)
+        XCTAssertFalse(app.buttons["Support & Feedback"].exists)
+        XCTAssertFalse(app.buttons["settings.supportQR"].exists)
+
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(window.width, 0)
+        XCTAssertGreaterThan(window.height, 0)
+        XCTAssertGreaterThanOrEqual(qr.frame.width, 90)
+        XCTAssertGreaterThanOrEqual(qr.frame.height, 90)
+        XCTAssertGreaterThanOrEqual(qr.frame.minX, 0)
+        XCTAssertGreaterThanOrEqual(qr.frame.minY, 0)
+        XCTAssertLessThanOrEqual(qr.frame.maxX, window.maxX)
+        XCTAssertLessThanOrEqual(qr.frame.maxY, window.maxY)
+        XCTAssertGreaterThanOrEqual(footer.frame.minX, 0)
+        XCTAssertGreaterThanOrEqual(footer.frame.minY, 0)
+        XCTAssertLessThanOrEqual(footer.frame.maxX, window.maxX)
+        XCTAssertLessThanOrEqual(footer.frame.maxY, window.maxY)
+        XCTAssertLessThanOrEqual(title.frame.maxY, window.maxY)
+        XCTAssertLessThanOrEqual(caption.frame.maxY, window.maxY)
+        XCTAssertGreaterThan(title.frame.minX, qr.frame.maxX - 1)
+        XCTAssertGreaterThan(caption.frame.minX, qr.frame.maxX - 1)
+        XCTAssertGreaterThan(footer.frame.minY, disclaimer.frame.maxY)
+        XCTAssertGreaterThan(footer.frame.minY, window.height * 0.55)
+        XCTAssertGreaterThan(qr.frame.minY, app.staticTexts["See launch weather conditions, winds, pad airspace, and visibility at a glance."].frame.maxY)
     }
 
     func testNASAPlusFocusPreviewShowsUntruncatedProgramDetail() {
