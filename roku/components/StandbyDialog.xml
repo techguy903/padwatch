@@ -8,7 +8,8 @@
   <script type="text/brightscript" uri="pkg:/components/StandbyDialog.brs" />
   <children>
     <Rectangle width="1920" height="1080" color="0x000000B3" />
-    <Rectangle translation="[460, 250]" width="1000" height="560" color="0x16181CF5" />
+    <Rectangle translation="[459, 249]" width="1002" height="562" color="0xFFFFFF2E" />
+    <Rectangle translation="[460, 250]" width="1000" height="560" color="0x0B1220D6" />
     <Label text="LAUNCH BROADCAST · STANDING BY" translation="[500, 290]" width="920" horizAlign="center" color="0xA1A1AAFF">
       <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
     </Label>
@@ -22,14 +23,14 @@
       <Font role="font" uri="font:SmallSystemFont" size="22" />
     </Label>
     <Group id="watchNasa" translation="[540, 560]">
-      <Rectangle id="watchNasaBg" width="400" height="68" color="0x1F2937FF" />
-      <Rectangle id="watchNasaFocus" width="400" height="68" color="0xF0F0FA55" />
+      <Rectangle id="watchNasaBg" width="400" height="68" color="0x0A0F1AD6" />
+      <Rectangle id="watchNasaFocus" width="400" height="68" color="0x38BDF866" />
       <Label id="watchNasaLabel" text="Watch NASA+" translation="[0, 18]" width="400" horizAlign="center" color="0xF0F0FAFF">
         <Font role="font" uri="font:MediumBoldSystemFont" size="24" />
       </Label>
     </Group>
     <Group id="backBtn" translation="[980, 560]">
-      <Rectangle id="backBg" width="400" height="68" color="0x141518FF" />
+      <Rectangle id="backBg" width="400" height="68" color="0x0A0F1AD6" />
       <Rectangle id="backFocus" width="400" height="68" color="0x00000000" />
       <Label text="Back" translation="[0, 18]" width="400" horizAlign="center" color="0xF0F0FAFF">
         <Font role="font" uri="font:MediumBoldSystemFont" size="24" />

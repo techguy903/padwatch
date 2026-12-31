@@ -20,7 +20,8 @@
     <Rectangle id="slateScrim" width="1920" height="1080" color="0x000000E6" visible="false" />
 
     <Group id="slate" translation="[360, 280]" visible="false">
-      <Rectangle width="1200" height="520" color="0x16181CF2" />
+      <Rectangle translation="[-1, -1]" width="1202" height="522" color="0xFFFFFF2E" />
+      <Rectangle width="1200" height="520" color="0x0B1220D6" />
       <Label id="slateCountdown" text="T- --:--:--" translation="[48, 40]" width="1104" horizAlign="center" color="0xF0F0FAFF">
         <Font role="font" uri="font:LargeBoldSystemFont" size="52" />
       </Label>
@@ -28,14 +29,14 @@
         <Font role="font" uri="font:SmallSystemFont" size="24" />
       </Label>
       <Group id="slateSwitch" translation="[180, 250]">
-        <Rectangle id="slateSwitchBg" width="380" height="68" color="0x1F2937FF" />
+        <Rectangle id="slateSwitchBg" width="380" height="68" color="0x0A0F1AD6" />
         <Rectangle id="slateSwitchFocus" width="380" height="68" color="0x00000000" />
         <Label text="Switch Stream" translation="[0, 18]" width="380" horizAlign="center" color="0xF0F0FAFF">
           <Font role="font" uri="font:MediumBoldSystemFont" size="24" />
         </Label>
       </Group>
       <Group id="slateHome" translation="[640, 250]">
-        <Rectangle id="slateHomeBg" width="380" height="68" color="0x141518FF" />
+        <Rectangle id="slateHomeBg" width="380" height="68" color="0x0A0F1AD6" />
         <Rectangle id="slateHomeFocus" width="380" height="68" color="0x00000000" />
         <Label text="Back to Home" translation="[0, 18]" width="380" horizAlign="center" color="0xF0F0FAFF">
           <Font role="font" uri="font:MediumBoldSystemFont" size="24" />
@@ -47,12 +48,13 @@
     </Group>
 
     <Group id="switcher" translation="[72, 760]" visible="false">
-      <Rectangle width="1776" height="248" color="0x16181CF2" />
+      <Rectangle translation="[-1, -1]" width="1778" height="250" color="0xFFFFFF2E" />
+      <Rectangle width="1776" height="248" color="0x0B1220D6" />
       <Label text="Streams" translation="[28, 18]" color="0xF0F0FAFF">
         <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
       </Label>
       <Group id="switch0" translation="[28, 72]">
-        <Rectangle id="switch0Bg" width="820" height="140" color="0x141518FF" />
+        <Rectangle id="switch0Bg" width="820" height="140" color="0x0A0F1AD6" />
         <Rectangle id="switch0Focus" width="820" height="140" color="0x00000000" />
         <Label id="switch0Badge" text="STANDBY" translation="[24, 24]" color="0xA1A1AAFF">
           <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
@@ -62,7 +64,7 @@
         </Label>
       </Group>
       <Group id="switch1" translation="[888, 72]">
-        <Rectangle id="switch1Bg" width="820" height="140" color="0x141518FF" />
+        <Rectangle id="switch1Bg" width="820" height="140" color="0x0A0F1AD6" />
         <Rectangle id="switch1Focus" width="820" height="140" color="0x00000000" />
         <Label id="switch1Badge" text="LIVE" translation="[24, 24]" color="0xA1A1AAFF">
           <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
@@ -74,12 +76,13 @@
     </Group>
 
     <Group id="hud" translation="[72, 48]" visible="false">
-      <Rectangle width="1776" height="280" color="0x16181CF2" />
+      <Rectangle translation="[-1, -1]" width="1778" height="282" color="0xFFFFFF2E" />
+      <Rectangle width="1776" height="280" color="0x0B1220D6" />
       <Label id="hudTitle" text="Launch HUD" translation="[28, 18]" color="0xF0F0FAFF">
         <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
       </Label>
       <Group id="pinBtn" translation="[1420, 16]">
-        <Rectangle id="pinBg" width="320" height="48" color="0x141518FF" />
+        <Rectangle id="pinBg" width="320" height="48" color="0x0A0F1AD6" />
         <Rectangle id="pinFocus" width="320" height="48" color="0x00000000" />
         <Label id="pinLabel" text="Pin Mini HUD" translation="[0, 10]" width="320" horizAlign="center" color="0xF0F0FAFF">
           <Font role="font" uri="font:SmallBoldSystemFont" size="20" />

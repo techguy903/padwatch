@@ -52,10 +52,10 @@ end function
 
 sub applyFocus()
     if m.focus = "watch" and m.top.nasaLive
-        m.top.findNode("watchNasaFocus").color = "0xF0F0FA55"
+        m.top.findNode("watchNasaFocus").color = "0x38BDF866"
         m.top.findNode("backFocus").color = "0x00000000"
     else
         m.top.findNode("watchNasaFocus").color = "0x00000000"
-        m.top.findNode("backFocus").color = "0xF0F0FA55"
+        m.top.findNode("backFocus").color = "0x38BDF866"
     end if
 end sub

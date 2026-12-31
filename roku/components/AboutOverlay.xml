@@ -7,7 +7,8 @@
   <script type="text/brightscript" uri="pkg:/components/AboutOverlay.brs" />
   <children>
     <Rectangle width="1920" height="1080" color="0x000000CC" />
-    <Rectangle translation="[220, 80]" width="1480" height="920" color="0x16181CF5" />
+    <Rectangle translation="[219, 79]" width="1482" height="922" color="0xFFFFFF2E" />
+    <Rectangle translation="[220, 80]" width="1480" height="920" color="0x0B1220D6" />
     <Label text="About" translation="[280, 112]" color="0xF0F0FAFF">
       <Font role="font" uri="font:LargeBoldSystemFont" size="42" />
     </Label>

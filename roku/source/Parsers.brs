@@ -657,7 +657,13 @@ function VisibilityHeadline(weather as object) as string
 end function
 
 function UpperWindsHeadline(profile as object) as string
-    if profile = invalid or profile.upperLevels = invalid then return "Unavailable"
+    rows = UpperWindsRows(profile)
+    if rows[1] = "" then return rows[0]
+    return rows[0] + "  " + rows[1]
+end function
+
+function UpperWindsRows(profile as object) as object
+    if profile = invalid or profile.upperLevels = invalid then return ["Unavailable", ""]
     parts = []
     for each level in profile.upperLevels
         knots = RoundInt(level.speedKnots)
@@ -667,12 +673,13 @@ function UpperWindsHeadline(profile as object) as string
             parts.Push(level.id + " " + knots.ToStr() + " kt")
         end if
     end for
-    if parts.Count() = 0 then return "Unavailable"
-    line = parts[0]
-    for i = 1 to parts.Count() - 1
-        line = line + "  " + parts[i]
-    end for
-    return line
+    if parts.Count() = 0 then return ["Unavailable", ""]
+    first = parts[0]
+    if parts.Count() > 1 then first = first + " · " + parts[1]
+    second = ""
+    if parts.Count() > 2 then second = parts[2]
+    if parts.Count() > 3 then second = second + " · " + parts[3]
+    return [first, second]
 end function
 
 function WeatherPillText(weather as object, beach as object, site = invalid as object, padName = invalid as dynamic, airspace = invalid as object, airspaceOK = false as boolean) as string

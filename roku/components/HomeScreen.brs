@@ -123,7 +123,10 @@ end sub
 
 sub applyWinds(data as object)
     profile = data.winds
-    m.top.findNode("cond1Value").text = UpperWindsHeadline(profile)
+    rows = UpperWindsRows(profile)
+    m.top.findNode("cond1Value").text = rows[0]
+    m.top.findNode("cond1Line1").text = rows[1]
+    m.top.findNode("cond1Line2").text = "1000 / 850 / 700 / 500 hPa (kt)"
     m.top.findNode("cond1Fresh").text = freshnessLine(data.windsUpdated, data.windsStale)
 end sub
 
@@ -333,7 +336,7 @@ sub applyFocus()
         node = m.top.findNode(rings[id])
         if node <> invalid
             if id = current
-                node.color = "0xF0F0FA55"
+                node.color = "0x38BDF866"
             else
                 node.color = "0x00000000"
             end if
@@ -357,7 +360,7 @@ sub updatePopovers(data as object)
     else
         stream = FindStream(data.streams, LiftoffConfig().nasaPlusID)
         preview = NASAPlusPreview(stream, data.nasaEvents, data.nasaNowPlayingTitle)
-        popover.translation = [520, 100]
+        popover.translation = [672, 100]
     end if
     m.top.findNode("popoverHeadline").text = preview.headline
     m.top.findNode("popoverDetail").text = SafeString(preview.detail)

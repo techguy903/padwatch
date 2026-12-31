@@ -171,6 +171,16 @@ def test_manifest_and_branding() -> None:
         fail("Upcoming header copy is out of date")
     if "Launch Weather Conditions" not in home:
         fail("Conditions header is missing Launch Weather Conditions copy")
+    if 'id="launchPillTitle"' not in home or 'width="196"' not in home:
+        fail("Launch Broadcast pill title is missing a reserved width")
+    if 'id="nasaPillTitle"' not in home or 'width="72"' not in home:
+        fail("NASA+ pill title is missing a reserved width")
+    if "0x0B1220D6" not in home:
+        fail("Home cards are missing the dark translucent glass fill")
+    if "1000 / 850 / 700 / 500 hPa (kt)" not in home:
+        fail("Upper winds caption is missing the single-line hPa (kt) label")
+    if 'id="heroMeta"' not in home or 'width="1340"' not in home:
+        fail("Hero subtitle is not using the full width left of Watch Live")
     upcoming_font = re.search(r'id="upcomingHeader".*?</Label>', home, flags=re.S)
     conditions_font = re.search(r'id="conditionsHeader".*?</Label>', home, flags=re.S)
     if not upcoming_font or not conditions_font:

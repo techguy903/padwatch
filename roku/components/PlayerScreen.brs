@@ -373,14 +373,14 @@ sub applyPlayerFocus()
     m.top.findNode("switch1Focus").color = "0x00000000"
     m.top.findNode("pinFocus").color = "0x00000000"
     if m.overlay = "switcher"
-        m.top.findNode("switch" + m.switchIndex.ToStr() + "Focus").color = "0xF0F0FA55"
+        m.top.findNode("switch" + m.switchIndex.ToStr() + "Focus").color = "0x38BDF866"
     else if m.overlay = "hud"
-        m.top.findNode("pinFocus").color = "0xF0F0FA55"
+        m.top.findNode("pinFocus").color = "0x38BDF866"
     else if m.top.findNode("slate").visible
         if m.slateFocus = "switch"
-            m.top.findNode("slateSwitchFocus").color = "0xF0F0FA55"
+            m.top.findNode("slateSwitchFocus").color = "0x38BDF866"
         else
-            m.top.findNode("slateHomeFocus").color = "0xF0F0FA55"
+            m.top.findNode("slateHomeFocus").color = "0x38BDF866"
         end if
     end if
 end sub
