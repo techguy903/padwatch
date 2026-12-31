@@ -299,11 +299,14 @@ public struct HomeUpcomingItem: Equatable, Identifiable, Sendable {
     public var id: String
     public var eyebrow: String
     public var title: String
+    /// Compact mission purpose or NASA+ blurb shown under the title.
+    public var subtitle: String?
 
-    public init(id: String, eyebrow: String, title: String) {
+    public init(id: String, eyebrow: String, title: String, subtitle: String? = nil) {
         self.id = id
         self.eyebrow = eyebrow
         self.title = title
+        self.subtitle = subtitle
     }
 }
 
@@ -340,7 +343,8 @@ public enum HomeUpcomingCopy {
                 HomeUpcomingItem(
                     id: "spacex-\(launch.id)",
                     eyebrow: eyebrow(provider: "SpaceX", net: launch.net, now: now),
-                    title: launch.name
+                    title: launch.name,
+                    subtitle: launch.missionSummary
                 )
             ))
         }
@@ -360,7 +364,8 @@ public enum HomeUpcomingCopy {
                 HomeUpcomingItem(
                     id: event.id,
                     eyebrow: eyebrow(provider: "NASA+", net: start, now: now),
-                    title: event.title
+                    title: event.title,
+                    subtitle: nasaSummary(event)
                 )
             ))
         }
@@ -369,6 +374,23 @@ public enum HomeUpcomingCopy {
             return lhs.1.id < rhs.1.id
         }
         return Array(sorted.prefix(max(limit, 0)).map(\.1))
+    }
+
+    /// NASA+ cards reuse the same short subtitle slot as SpaceX mission purpose.
+    static func nasaSummary(_ event: StreamCatalogEntry) -> String? {
+        if let description = MissionPurpose.firstSentence(from: event.description) {
+            return description
+        }
+        guard let subtitle = event.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !subtitle.isEmpty else {
+            return nil
+        }
+        if subtitle.caseInsensitiveCompare("NASA+") == .orderedSame {
+            return nil
+        }
+        if subtitle.contains("T"), subtitle.contains(":") {
+            return nil
+        }
+        return MissionPurpose.firstSentence(from: subtitle)
     }
 }
 

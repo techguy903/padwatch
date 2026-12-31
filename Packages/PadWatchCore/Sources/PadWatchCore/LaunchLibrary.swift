@@ -7,7 +7,7 @@ import Foundation
 /// under the 15 request/hour free tier. Detailed mode includes webcast metadata
 /// (`vid_urls` / `vidURLs` and `webcast_live`). YouTube and web-player URLs are ignored.
 public struct LaunchLibraryClient: Sendable {
-    public static let cacheKey = "ll2.upcoming.spacex.detailed.v2"
+    public static let cacheKey = "ll2.upcoming.spacex.detailed.v3"
     /// 7 minutes. Stays inside the 5–10 minute cache window.
     public static let freshTTL: TimeInterval = 7 * 60
     public static let upcomingURL = URLLiteral.make(
@@ -107,6 +107,8 @@ private struct LL2LaunchDTO: Decodable {
             providerID: launchServiceProvider?.id,
             vehicle: rocket?.configuration?.name,
             mission: mission?.name,
+            missionDescription: mission?.description,
+            missionType: mission?.type,
             orbit: mission?.orbit?.abbrev ?? mission?.orbit?.name,
             pad: pad?.name,
             location: pad?.location?.name,
@@ -167,6 +169,8 @@ private struct LL2ProviderDTO: Decodable {
 
 private struct LL2MissionDTO: Decodable {
     var name: String?
+    var description: String?
+    var type: String?
     var orbit: LL2OrbitDTO?
 }
 
