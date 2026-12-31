@@ -152,6 +152,81 @@ public struct SpaceXStandbyCopy: Equatable, Sendable {
     }
 }
 
+/// SpaceX focus preview shown while the SpaceX pill holds Siri Remote focus.
+public struct SpaceXPreview: Equatable, Sendable {
+    public var isLive: Bool
+    public var headline: String
+    public var detail: String?
+    public var hint: String
+
+    public init(
+        isLive: Bool,
+        headline: String,
+        detail: String?,
+        hint: String
+    ) {
+        self.isLive = isLive
+        self.headline = headline
+        self.detail = detail
+        self.hint = hint
+    }
+}
+
+public enum SpaceXPreviewCopy {
+    public static let liveHint = "Press Select to watch live"
+    public static let standbyHint = "Press Select for standby info"
+    public static let standbyHeadline = "Standing by"
+    public static let liveFallbackTitle = "SpaceX Live Broadcast"
+
+    public static func make(
+        stream: StreamSource?,
+        launch: Launch?,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) -> SpaceXPreview {
+        let isLive = stream?.badge == .live
+        if isLive {
+            return SpaceXPreview(
+                isLive: true,
+                headline: "Now playing: \(liveTitle(stream: stream, launch: launch))",
+                detail: nil,
+                hint: liveHint
+            )
+        }
+        return SpaceXPreview(
+            isLive: false,
+            headline: standbyHeadline,
+            detail: nextUpLine(launch: launch, timeZone: timeZone),
+            hint: standbyHint
+        )
+    }
+
+    /// Live Worker `subtitle` first, then the next or active launch name.
+    private static func liveTitle(stream: StreamSource?, launch: Launch?) -> String {
+        if let subtitle = sanitized(stream?.subtitle) {
+            return subtitle
+        }
+        if let name = sanitized(launch?.name) {
+            return name
+        }
+        return liveFallbackTitle
+    }
+
+    /// `Next up: <mission name> · <local time>` when the loaded schedule has a launch.
+    private static func nextUpLine(launch: Launch?, timeZone: TimeZone) -> String? {
+        guard let name = sanitized(launch?.name) else { return nil }
+        if let net = launch?.net {
+            return "Next up: \(name) · \(HomeUpcomingCopy.localWhen(net, timeZone: timeZone))"
+        }
+        return "Next up: \(name)"
+    }
+
+    private static func sanitized(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
 /// NASA+ focus preview shown while the NASA+ pill holds Siri Remote focus.
 public struct NASAPlusPreview: Equatable, Sendable {
     public var isLive: Bool
