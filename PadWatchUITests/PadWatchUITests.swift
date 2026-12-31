@@ -51,7 +51,7 @@ final class PadWatchUITests: XCTestCase {
         let conditionsHeading = app.descendants(matching: .any)["home.conditionsHeading"]
         XCTAssertTrue(conditionsHeading.waitForExistence(timeout: 3))
         XCTAssertTrue(conditionsHeading.isHittable)
-        XCTAssertTrue(app.staticTexts["Upcoming"].exists)
+        XCTAssertTrue(app.staticTexts["Upcoming Launches"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["home.conditions"].waitForExistence(timeout: 3))
         for name in ["surface", "winds", "beach", "visibility"] {
             let tile = app.descendants(matching: .any)["home.condition.\(name)"]

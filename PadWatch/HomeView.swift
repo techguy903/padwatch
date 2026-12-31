@@ -246,6 +246,7 @@ struct HomeView: View {
         HomeUpcomingGrid(
             items: items,
             nameSize: homeFontSize(upcomingNameMetric, layout: metrics),
+            sectionSize: homeFontSize(sectionMetric, layout: metrics),
             focus: $focus
         )
     }
@@ -883,14 +884,17 @@ private struct HomeConditionsGrid: View {
 private struct HomeUpcomingGrid: View {
     var items: [HomeUpcomingItem]
     var nameSize: CGFloat
+    var sectionSize: CGFloat
     var focus: FocusState<HomeFocus?>.Binding
     @Environment(\.homeLayout) private var layout
 
     var body: some View {
         VStack(alignment: .leading, spacing: layout.headerStackSpacing * 2) {
-            Text("Upcoming")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Theme.quiet)
+            Text("Upcoming Launches")
+                .font(.system(size: sectionSize, weight: .semibold))
+                .foregroundStyle(Theme.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .accessibilityIdentifier("home.upcoming")
             LazyVGrid(columns: layout.upcomingGridItems, alignment: .leading, spacing: layout.upcomingGridSpacing) {
                 ForEach(items) { item in

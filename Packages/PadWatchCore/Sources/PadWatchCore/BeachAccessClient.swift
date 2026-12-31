@@ -61,12 +61,9 @@ public enum BeachAccessParser {
         let lowered = text.lowercased()
         let beach: AccessState
         let headline: String
-        if let range = lowered.range(of: "boca chica beach is currently closed") {
-            beach = .closed
-            headline = String(text[range]).trimmingCharacters(in: .whitespacesAndNewlines)
-        } else if let range = lowered.range(of: "boca chica beach is currently open") {
-            beach = .open
-            headline = String(text[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+        if let match = beachStatusMatch(in: text) {
+            beach = match.state
+            headline = match.headline
         } else if lowered.contains("temporarily closing boca chica beach") {
             beach = .closed
             headline = "Boca Chica Beach is temporarily closed"
@@ -79,6 +76,28 @@ public enum BeachAccessParser {
         let windows = closureWindows(in: text)
         let detail = orderDetail(in: text)
         return BeachAccess(beach: beach, road: road, headline: headline, windows: windows, detail: detail)
+    }
+
+    /// Matches `Boca Chica Beach is [currently|now] open|closed`, preserving the
+    /// original headline casing from the page.
+    private static func beachStatusMatch(in text: String) -> (state: AccessState, headline: String)? {
+        guard let expression = try? NSRegularExpression(
+            pattern: #"boca chica beach is (?:currently |now )?(closed|open)"#,
+            options: [.caseInsensitive]
+        ) else {
+            return nil
+        }
+        let nsRange = NSRange(text.startIndex..<text.endIndex, in: text)
+        guard let match = expression.firstMatch(in: text, range: nsRange),
+              let fullRange = Range(match.range, in: text),
+              match.numberOfRanges > 1,
+              let statusRange = Range(match.range(at: 1), in: text) else {
+            return nil
+        }
+        let status = text[statusRange].lowercased()
+        let state: AccessState = status == "closed" ? .closed : .open
+        let headline = String(text[fullRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return (state, headline)
     }
 
     private static func roadState(in text: String) -> AccessState {
