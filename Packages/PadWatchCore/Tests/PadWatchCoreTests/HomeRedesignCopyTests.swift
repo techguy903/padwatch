@@ -137,12 +137,14 @@ final class HomeRedesignCopyTests: XCTestCase {
         let preview = NASAPlusPreviewCopy.make(stream: stream)
         XCTAssertTrue(preview.isLive)
         XCTAssertEqual(preview.programTitle, "U.S. Spacewalk 102")
+        XCTAssertEqual(preview.nowPlayingLine, "Now playing: U.S. Spacewalk 102")
         XCTAssertEqual(preview.detail, "ISS Exterior Maintenance · Started 42 min ago")
         XCTAssertEqual(preview.hint, "Press Select to switch stream")
-        XCTAssertEqual(NASAPlusPreviewCopy.eyebrow, "NOW PLAYING ON NASA+")
+        XCTAssertNil(preview.upNextLine)
         XCTAssertFalse(preview.detail.contains("1080p"))
         XCTAssertFalse(preview.detail.contains("HLS"))
         XCTAssertFalse(preview.programTitle.contains("1080p"))
+        XCTAssertFalse(preview.nowPlayingLine.contains("NOW PLAYING ON NASA+"))
     }
 
     func testUpcomingEyebrowsUseProviderAndLocalDateTime() {

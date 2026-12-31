@@ -113,9 +113,15 @@ public struct SpaceXStandbyCopy: Equatable, Sendable {
         countdown: CountdownSnapshot,
         nasaPlus: StreamSource?,
         nasaEvents: [StreamCatalogEntry] = [],
+        linearNowPlayingTitle: String? = nil,
         now: Date = Date()
     ) -> SpaceXStandbyCopy {
-        let preview = NASAPlusPreviewCopy.make(stream: nasaPlus, events: nasaEvents, now: now)
+        let preview = NASAPlusPreviewCopy.make(
+            stream: nasaPlus,
+            events: nasaEvents,
+            linearNowPlayingTitle: linearNowPlayingTitle,
+            now: now
+        )
         let mission = launch?.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let missionName = (mission?.isEmpty == false) ? mission! : "the next launch"
         let timing: String
@@ -150,20 +156,26 @@ public struct SpaceXStandbyCopy: Equatable, Sendable {
 public struct NASAPlusPreview: Equatable, Sendable {
     public var isLive: Bool
     public var programTitle: String
+    public var nowPlayingLine: String
     public var detail: String
+    public var upNextLine: String?
     public var hint: String
     public var watchButtonTitle: String
 
     public init(
         isLive: Bool,
         programTitle: String,
+        nowPlayingLine: String,
         detail: String,
+        upNextLine: String?,
         hint: String,
         watchButtonTitle: String
     ) {
         self.isLive = isLive
         self.programTitle = programTitle
+        self.nowPlayingLine = nowPlayingLine
         self.detail = detail
+        self.upNextLine = upNextLine
         self.hint = hint
         self.watchButtonTitle = watchButtonTitle
     }
@@ -172,18 +184,31 @@ public struct NASAPlusPreview: Equatable, Sendable {
 public enum NASAPlusPreviewCopy {
     public static let eyebrow = "NOW PLAYING ON NASA+"
     public static let selectHint = "Press Select to switch stream"
+    public static let linearFallbackTitle = NASAPlusNowPlayingClient.fallbackChannelTitle
 
     public static func make(
         stream: StreamSource?,
         events: [StreamCatalogEntry] = [],
-        now: Date = Date()
+        linearNowPlayingTitle: String? = nil,
+        now: Date = Date(),
+        timeZone: TimeZone = .autoupdatingCurrent
     ) -> NASAPlusPreview {
         let isLive = stream?.badge == .live
-        let matched = matchingEvent(stream: stream, events: events, now: now)
-        let programTitle = programTitle(stream: stream, event: matched)
-        let detail = detailLine(stream: stream, event: matched, isLive: isLive, now: now)
+        let liveEvent = currentlyLiveEvent(stream: stream, events: events, now: now)
+        let programTitle = programTitle(
+            stream: stream,
+            liveEvent: liveEvent,
+            linearNowPlayingTitle: linearNowPlayingTitle
+        )
+        let detail = detailLine(
+            stream: stream,
+            liveEvent: liveEvent,
+            isLive: isLive,
+            now: now
+        )
+        let nextLine = upNextLine(events: events, now: now, timeZone: timeZone)
         let watchTitle: String
-        if isLive, programTitle.caseInsensitiveCompare("NASA+") != .orderedSame {
+        if isLive, isNamedProgram(programTitle) {
             watchTitle = "Watch \(programTitle) Live"
         } else if isLive {
             watchTitle = "Watch NASA+ Live"
@@ -193,18 +218,30 @@ public enum NASAPlusPreviewCopy {
         return NASAPlusPreview(
             isLive: isLive,
             programTitle: programTitle,
+            nowPlayingLine: "Now playing: \(programTitle)",
             detail: detail,
+            upNextLine: nextLine,
             hint: selectHint,
             watchButtonTitle: watchTitle
         )
     }
 
-    private static func programTitle(stream: StreamSource?, event: StreamCatalogEntry?) -> String {
+    private static func programTitle(
+        stream: StreamSource?,
+        liveEvent: StreamCatalogEntry?,
+        linearNowPlayingTitle: String?
+    ) -> String {
         if let subtitle = sanitized(stream?.subtitle), subtitle.caseInsensitiveCompare("NASA+") != .orderedSame {
             return subtitle
         }
-        if let title = sanitized(event?.title) {
+        if let title = sanitized(liveEvent?.title) {
             return title
+        }
+        if let linear = sanitized(linearNowPlayingTitle) {
+            return linear
+        }
+        if stream?.badge == .live {
+            return linearFallbackTitle
         }
         if let title = sanitized(stream?.title) {
             return title
@@ -212,48 +249,71 @@ public enum NASAPlusPreviewCopy {
         return "NASA+"
     }
 
+    private static func isNamedProgram(_ title: String) -> Bool {
+        title.caseInsensitiveCompare("NASA+") != .orderedSame
+            && title.caseInsensitiveCompare(linearFallbackTitle) != .orderedSame
+    }
+
     private static func detailLine(
         stream: StreamSource?,
-        event: StreamCatalogEntry?,
+        liveEvent: StreamCatalogEntry?,
         isLive: Bool,
         now: Date
     ) -> String {
-        if let description = sanitized(stream?.description) ?? sanitized(event?.description) {
-            return description
-        }
-        if isLive {
-            if let started = event.flatMap({ isoDate($0.scheduledStartISO8601) }) {
+        let liveSubtitle = sanitized(stream?.subtitle)
+        if liveSubtitle != nil || liveEvent != nil {
+            if let description = sanitized(stream?.description) ?? sanitized(liveEvent?.description) {
+                return description
+            }
+            if let started = liveEvent.flatMap({ isoDate($0.scheduledStartISO8601) }) {
                 return "Started \(relativeAge(from: started, now: now))"
             }
-            return "NASA+ live channel"
         }
-        if let start = event.flatMap({ isoDate($0.scheduledStartISO8601) }) {
-            return "Starts \(relativeFuture(from: now, until: start))"
+        if isLive {
+            return ""
         }
         return "NASA+ is standing by"
     }
 
-    private static func matchingEvent(
+    /// Currently airing NASA+ event. Future rows stay out of Now Playing.
+    private static func currentlyLiveEvent(
         stream: StreamSource?,
         events: [StreamCatalogEntry],
         now: Date
     ) -> StreamCatalogEntry? {
-        let needle = sanitized(stream?.subtitle) ?? sanitized(stream?.title)
-        if let needle {
-            if let match = events.first(where: { $0.title.caseInsensitiveCompare(needle) == .orderedSame }) {
+        if let subtitle = sanitized(stream?.subtitle), subtitle.caseInsensitiveCompare("NASA+") != .orderedSame {
+            if let match = events.first(where: {
+                $0.title.caseInsensitiveCompare(subtitle) == .orderedSame && isCurrentlyLive($0, now: now)
+            }) {
                 return match
             }
         }
-        let live = events.first { entry in
-            guard let start = isoDate(entry.scheduledStartISO8601) else { return entry.initiallyLive }
-            let end = isoDate(entry.scheduledEndISO8601) ?? start.addingTimeInterval(12 * 60 * 60)
-            return now >= start && now <= end
+        return events.first { isCurrentlyLive($0, now: now) }
+    }
+
+    private static func isCurrentlyLive(_ entry: StreamCatalogEntry, now: Date) -> Bool {
+        guard let start = isoDate(entry.scheduledStartISO8601) else { return entry.initiallyLive }
+        let end = isoDate(entry.scheduledEndISO8601) ?? start.addingTimeInterval(12 * 60 * 60)
+        return now >= start && now <= end
+    }
+
+    private static func upNextLine(
+        events: [StreamCatalogEntry],
+        now: Date,
+        timeZone: TimeZone
+    ) -> String? {
+        let upcoming = events.compactMap { entry -> (Date, StreamCatalogEntry)? in
+            guard let start = isoDate(entry.scheduledStartISO8601), start > now else { return nil }
+            if let end = isoDate(entry.scheduledEndISO8601), end < now { return nil }
+            return (start, entry)
         }
-        if let live { return live }
-        return events.first { entry in
-            guard let start = isoDate(entry.scheduledStartISO8601) else { return false }
-            return start >= now
+        .sorted { lhs, rhs in
+            if lhs.0 != rhs.0 { return lhs.0 < rhs.0 }
+            return lhs.1.id < rhs.1.id
         }
+        guard let next = upcoming.first else { return nil }
+        let title = sanitized(next.1.title) ?? "NASA+"
+        return "Up next: \(title) · \(HomeUpcomingCopy.localWhen(next.0, timeZone: timeZone))"
     }
 
     private static func sanitized(_ value: String?) -> String? {
@@ -282,16 +342,6 @@ public enum NASAPlusPreviewCopy {
         return days == 1 ? "1 day ago" : "\(days) days ago"
     }
 
-    private static func relativeFuture(from now: Date, until start: Date) -> String {
-        let seconds = max(0, Int(start.timeIntervalSince(now).rounded()))
-        let minutes = seconds / 60
-        if minutes < 1 { return "soon" }
-        if minutes < 60 { return "in \(minutes) min" }
-        let hours = minutes / 60
-        if hours < 24 { return hours == 1 ? "in 1 hr" : "in \(hours) hr" }
-        let days = hours / 24
-        return days == 1 ? "in 1 day" : "in \(days) days"
-    }
 }
 
 /// One card in the Home Upcoming row.

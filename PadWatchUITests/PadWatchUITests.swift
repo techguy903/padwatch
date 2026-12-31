@@ -227,11 +227,23 @@ final class PadWatchUITests: XCTestCase {
             || moveFocus(to: app.buttons["home.stream.nasa-plus"], pressing: .right))
         let preview = app.descendants(matching: .any)["home.nasaPreview"]
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
-        XCTAssertTrue(preview.label.contains("NOW PLAYING ON NASA+") || app.staticTexts["NOW PLAYING ON NASA+"].exists)
+        XCTAssertTrue(
+            preview.label.contains("Now playing:")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Now playing:")).firstMatch.waitForExistence(timeout: 3)
+        )
+        XCTAssertTrue(
+            preview.label.contains("U.S. Spacewalk 102")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Now playing: U.S. Spacewalk 102")).firstMatch.exists
+        )
         XCTAssertTrue(
             preview.label.contains("ISS Exterior Maintenance")
                 || app.staticTexts["ISS Exterior Maintenance · Started 42 min ago"].waitForExistence(timeout: 3)
         )
+        XCTAssertTrue(
+            preview.label.contains("Up next:")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Up next:")).firstMatch.waitForExistence(timeout: 3)
+        )
+        XCTAssertFalse(app.staticTexts["NOW PLAYING ON NASA+"].exists)
         XCTAssertFalse(app.staticTexts["1080p HLS"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["home.standbyBackground"].exists)
     }
