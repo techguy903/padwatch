@@ -1,0 +1,62 @@
+# Liftoff TV for Roku
+
+Native BrightScript + SceneGraph channel for Liftoff TV. Target hardware is Roku Streaming Stick Plus (model 3830R) on Roku OS 16.0 with `ui_resolutions=fhd`.
+
+Liftoff TV is unofficial and is not affiliated with, endorsed by, or sponsored by SpaceX or NASA. Stream pills use the neutral labels **Launch Broadcast** and **NASA+**. Playback stays inside the channel on the native `Video` node and accepts only direct `https` `.m3u8` URLs.
+
+## Layout
+
+```
+roku/
+  manifest
+  source/           BrightScript entry point and shared parsers
+  components/       SceneGraph screens and Task nodes
+  images/           Runtime icons, splash, brand mark, Pad 2 backdrop
+  store-assets/     Channel Store poster (excluded from the sideload zip)
+  scripts/          Asset generation, packaging, verification
+  tests/            Parser, manifest, and ZIP checks
+```
+
+The sideloadable ZIP contains `manifest`, `source/`, `components/`, and `images/` at the archive root.
+
+## Feeds
+
+- Stream catalog: `https://padwatch-catalog.alexbeard903.workers.dev/streams.json` (60s cache, 75s refresh)
+- NASA+ events: `https://raw.githubusercontent.com/techguy903/padwatch/main/catalog/nasa-plus.json`
+- Launch Library 2: `https://ll.thespacedevs.com/2.3.0/launches/upcoming/?mode=detailed&limit=25&lsp__id=121` (7-minute cache, 429 backoff)
+- NWS KBRO observations and alerts (`User-Agent: LiftoffTV-Roku/1.0`)
+- Open-Meteo upper winds at 1000 / 850 / 700 / 500 hPa
+- Beach and road: `https://starbase.texas.gov/beach-road-access`
+- FAA TFRs: `https://tfr.faa.gov/tfrapi/getTfrList`
+
+Each feed keeps its last good value after a timeout, parse failure, or HTTP 429. The channel does not use X tokens, social posts, YouTube, or web views.
+
+Support and privacy currently read one config constant set to `https://github.com/techguy903/padwatch`. That constant will swap to `https://liftofftv.alexraybeard.com/support` and `/privacy` once those pages are live.
+
+## Build and verify
+
+```sh
+python3 roku/scripts/generate_assets.py
+python3 roku/tests/test_channel.py
+bash roku/scripts/package.sh
+npx --yes brighterscript --project roku/bsconfig.json
+```
+
+`package.sh` writes `roku/dist/liftoff-tv-roku.zip` and, when the directory exists, `/opt/cursor/artifacts/liftoff-tv-roku.zip`.
+
+## Sideload on Roku OS 16.0
+
+1. On the Roku, open **Settings → System → Advanced system settings → Developer options** and enable developer mode. Note the device IP and the developer password you set.
+2. From a browser on the same network, open `http://ROKU_IP` and sign in with user `rokudev` and that password.
+3. Choose **Install**, upload `liftoff-tv-roku.zip`, and install.
+4. Launch **Liftoff TV** from the home screen.
+
+Developer mode sideloading is for hardware testing. Channel Store submission uses `roku/store-assets/channel-poster-540x405.png` plus the packaged runtime icons and splash screens.
+
+## Hardware notes for 3830R / OS 16.0
+
+- Confirm D-pad focus moves across the top bar, Watch Live, Upcoming cards, condition tiles, About, and Refresh with no trap.
+- Confirm Back from the player restores the Home control that opened it.
+- Confirm Up opens the stream switcher, Down opens the conditions HUD, and Play/Pause toggles native HLS playback.
+- Confirm a standby Launch Broadcast shows the Watch NASA+ / Back dialog instead of leaving the channel.
+- Confirm beach status reads both `Boca Chica Beach is open.` and the older `currently open` / `currently closed` wording.

@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Automated checks for the Liftoff TV Roku channel."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT.parent
+
+
+def fail(message: str) -> None:
+    raise AssertionError(message)
+
+
+def html_to_text(html: str) -> str:
+    text = html.replace("\n", " ").replace("\r", " ").replace("\t", " ")
+    text = re.sub(r"<script\b[^>]*>.*?</script>", " ", text, flags=re.I | re.S)
+    text = re.sub(r"<style\b[^>]*>.*?</style>", " ", text, flags=re.I | re.S)
+    text = re.sub(r"<[^>]+>", " ", text)
+    replacements = {
+        "&nbsp;": " ",
+        "&quot;": '"',
+        "&apos;": "'",
+        "&#x27;": "'",
+        "&#39;": "'",
+        "&lt;": "<",
+        "&gt;": ">",
+        "&amp;": "&",
+    }
+    for entity, value in replacements.items():
+        text = text.replace(entity, value)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def parse_beach_access(html: str) -> dict:
+    text = html_to_text(html)
+    lowered = text.lower()
+    beach = "unknown"
+    headline = ""
+    match = re.search(r"boca chica beach is (?:currently |now )?(closed|open)", text, flags=re.I)
+    if match:
+        beach = "closed" if match.group(1).lower() == "closed" else "open"
+        headline = match.group(0)
+    elif "temporarily closing boca chica beach" in lowered:
+        beach = "closed"
+        headline = "Boca Chica Beach is temporarily closed"
+    return {"beach": beach, "headline": headline, "text": text}
+
+
+def valid_hls(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    lower = text.lower()
+    if not lower.startswith("https://"):
+        return None
+    if "youtube.com" in lower or "youtu.be" in lower or "youtube-nocookie.com" in lower:
+        return None
+    if ".m3u8" not in lower:
+        return None
+    return text
+
+
+def read_manifest() -> dict[str, str]:
+    values: dict[str, str] = {}
+    for line in (ROOT / "manifest").read_text().splitlines():
+        if not line.strip() or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key] = value
+    return values
+
+
+def test_beach_parser() -> None:
+    live_open = parse_beach_access("<p>Boca Chica Beach is open.</p>")
+    if live_open["beach"] != "open":
+        fail(f"live open wording parsed as {live_open}")
+
+    live_closed = parse_beach_access("Boca Chica Beach is closed.")
+    if live_closed["beach"] != "closed":
+        fail(f"live closed wording parsed as {live_closed}")
+
+    old_closed = parse_beach_access("<span>Boca Chica Beach is currently closed</span>")
+    if old_closed["beach"] != "closed":
+        fail(f"currently closed parsed as {old_closed}")
+
+    old_open = parse_beach_access("Boca Chica Beach is currently open.")
+    if old_open["beach"] != "open":
+        fail(f"currently open parsed as {old_open}")
+
+    temporary = parse_beach_access("The city is temporarily closing Boca Chica Beach tonight.")
+    if temporary["beach"] != "closed":
+        fail(f"temporarily closing parsed as {temporary}")
+
+    office = parse_beach_access("<p>City of Starbase offices will be closed Friday.</p>")
+    if office["beach"] != "unknown":
+        fail("office closure was treated as a beach closure")
+
+    source = (ROOT / "source" / "Parsers.brs").read_text()
+    if "boca chica beach is (?:currently |now )?(closed|open)" not in source:
+        fail("BrightScript beach parser is missing the live/currently/now pattern")
+    if "temporarily closing boca chica beach" not in source:
+        fail("BrightScript beach parser is missing the temporarily closing pattern")
+
+
+def test_hls_filter() -> None:
+    good = "https://example.com/live/master.m3u8?token=1"
+    if valid_hls(good) != good:
+        fail("valid HTTPS m3u8 was rejected")
+    if valid_hls("https://ee119c17e6ed643893ff6ae377fe0693.7wzuvg.channel-assembly.mediatailor.us-east-1.amazonaws.com/v1/channel/NASAPrime/NASAPlus.m3u8") is None:
+        fail("NASA+ linear playlist was rejected")
+    rejected = [
+        None,
+        "",
+        "http://example.com/live.m3u8",
+        "https://youtube.com/watch?v=abc",
+        "https://www.youtube.com/embed/abc",
+        "https://youtu.be/abc",
+        "https://example.com/live.mp4",
+        "https://example.com/watch",
+    ]
+    for item in rejected:
+        if valid_hls(item) is not None:
+            fail(f"HLS filter accepted {item}")
+
+    source = (ROOT / "source" / "Parsers.brs").read_text()
+    if "function ValidHLS" not in source:
+        fail("BrightScript is missing ValidHLS")
+    if ".m3u8" not in source or "youtube.com" not in source:
+        fail("BrightScript HLS filter is missing strict checks")
+    player = (ROOT / "components" / "PlayerScreen.brs").read_text()
+    if 'content.streamFormat = "hls"' not in player:
+        fail("Player does not force native HLS streamFormat")
+
+
+def test_manifest_and_branding() -> None:
+    manifest = read_manifest()
+    expected = {
+        "title": "Liftoff TV",
+        "major_version": "1",
+        "minor_version": "0",
+        "build_version": "1",
+        "ui_resolutions": "fhd",
+        "mm_icon_focus_hd": "pkg:/images/mm_icon_focus_hd.png",
+        "mm_icon_focus_fhd": "pkg:/images/mm_icon_focus_fhd.png",
+        "splash_screen_hd": "pkg:/images/splash_screen_hd.png",
+        "splash_screen_fhd": "pkg:/images/splash_screen_fhd.png",
+        "splash_color": "#000000",
+        "splash_min_time": "1200",
+    }
+    for key, value in expected.items():
+        if manifest.get(key) != value:
+            fail(f"manifest {key}={manifest.get(key)!r}, expected {value!r}")
+
+    home = (ROOT / "components" / "HomeScreen.xml").read_text()
+    if 'text="Launch Broadcast"' not in home or 'text="NASA+"' not in home:
+        fail("Home stream pills are missing neutral labels")
+    if "SpaceX" in home or "Starship" in home or "Falcon" in home:
+        fail("Home UI brand/labels include a restricted trademark")
+    if 'id="upcomingHeader"' not in home or 'id="conditionsHeader"' not in home:
+        fail("Home is missing Upcoming or Starbase Conditions headers")
+    upcoming_font = re.search(r'id="upcomingHeader".*?</Label>', home, flags=re.S)
+    conditions_font = re.search(r'id="conditionsHeader".*?</Label>', home, flags=re.S)
+    if not upcoming_font or not conditions_font:
+        fail("Could not read section header font blocks")
+    if 'uri="font:MediumBoldSystemFont" size="28"' not in upcoming_font.group(0):
+        fail("Upcoming header font does not match the required bold 28pt style")
+    if 'uri="font:MediumBoldSystemFont" size="28"' not in conditions_font.group(0):
+        fail("Starbase Conditions header font does not match the required bold 28pt style")
+
+    config = (ROOT / "source" / "Config.brs").read_text()
+    if "https://github.com/techguy903/padwatch" not in config:
+        fail("Support/privacy config constant is missing")
+    if "liftofftv.alexraybeard.com/support" not in config:
+        fail("Config is missing the future support URL comment")
+
+
+def test_graphics() -> None:
+    required = {
+        ROOT / "images" / "mm_icon_focus_hd.png": (290, 218),
+        ROOT / "images" / "mm_icon_focus_fhd.png": (540, 405),
+        ROOT / "images" / "splash_screen_hd.png": (1280, 720),
+        ROOT / "images" / "splash_screen_fhd.png": (1920, 1080),
+        ROOT / "images" / "brand-mark.png": (256, 256),
+        ROOT / "images" / "pad2-midnight-fhd.jpg": (1920, 1080),
+        ROOT / "store-assets" / "channel-poster-540x405.png": (540, 405),
+    }
+    try:
+        from PIL import Image
+    except ImportError:
+        fail("Pillow is required to verify graphic dimensions")
+    for path, size in required.items():
+        if not path.exists():
+            fail(f"missing graphic {path}")
+        with Image.open(path) as image:
+            if image.size != size:
+                fail(f"{path.name} is {image.size}, expected {size}")
+
+
+def test_xml_well_formed() -> None:
+    xml_files = sorted((ROOT / "components").glob("*.xml"))
+    if not xml_files:
+        fail("no SceneGraph XML files found")
+    for path in xml_files:
+        result = subprocess.run(["xmllint", "--noout", str(path)], capture_output=True, text=True)
+        if result.returncode != 0:
+            fail(f"xmllint failed for {path.name}: {result.stderr}")
+
+
+def test_zip_structure() -> None:
+    subprocess.run(["bash", str(ROOT / "scripts" / "package.sh")], check=True, cwd=REPO)
+    zip_path = ROOT / "dist" / "liftoff-tv-roku.zip"
+    if not zip_path.exists():
+        fail("package.sh did not write the sideload zip")
+    with zipfile.ZipFile(zip_path) as archive:
+        names = archive.namelist()
+    if "manifest" not in names:
+        fail("ZIP is missing manifest at the root")
+    if not any(name.startswith("source/") for name in names):
+        fail("ZIP is missing source/")
+    if not any(name.startswith("components/") for name in names):
+        fail("ZIP is missing components/")
+    if not any(name.startswith("images/") for name in names):
+        fail("ZIP is missing images/")
+    forbidden_prefixes = ("store-assets/", "scripts/", "tests/", "docs/")
+    for name in names:
+        if name.startswith(forbidden_prefixes) or name.endswith(".zip"):
+            fail(f"ZIP contains excluded path {name}")
+        if name.startswith("roku/"):
+            fail("ZIP entries must sit at the archive root")
+
+
+def test_no_secrets_or_workflows() -> None:
+    workflows = REPO / ".github" / "workflows"
+    if workflows.exists():
+        fail("repository must not add GitHub Actions workflows")
+    banned = re.compile(r"(X_WEB_BEARER|Bearer [A-Za-z0-9]|api[_-]?key\s*=)", re.I)
+    for path in ROOT.rglob("*"):
+        if path == Path(__file__):
+            continue
+        if path.is_file() and path.suffix.lower() in {".brs", ".xml", ".json", ".md", ".sh", ".py"}:
+            text = path.read_text(errors="ignore")
+            if banned.search(text):
+                fail(f"possible secret in {path.relative_to(ROOT)}")
+
+
+def main() -> int:
+    tests = [
+        test_beach_parser,
+        test_hls_filter,
+        test_manifest_and_branding,
+        test_graphics,
+        test_xml_well_formed,
+        test_zip_structure,
+        test_no_secrets_or_workflows,
+    ]
+    for test in tests:
+        test()
+        print(f"PASS {test.__name__}")
+    print(f"{len(tests)} tests passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:  # noqa: BLE001
+        print(f"FAIL {exc}", file=sys.stderr)
+        raise
