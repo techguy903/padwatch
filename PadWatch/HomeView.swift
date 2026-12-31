@@ -111,7 +111,8 @@ struct HomeView: View {
                 now: Date()
             ),
             nasaEvents: model.nasaPlusEvents,
-            now: Date()
+            now: Date(),
+            timeZone: .autoupdatingCurrent
         )
     }
 
@@ -945,9 +946,9 @@ private struct UpcomingLaunchCard: View {
                 Text(subtitle)
                     .font(.system(size: summarySize, weight: .regular))
                     .foregroundStyle(isFocused ? Color.white.opacity(0.86) : Color.white.opacity(0.72))
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .truncationMode(.tail)
-                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("home.upcoming.\(item.id).summary")
             }
         }

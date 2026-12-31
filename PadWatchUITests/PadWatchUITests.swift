@@ -57,10 +57,18 @@ final class PadWatchUITests: XCTestCase {
         let summaries = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", ".summary"))
         XCTAssertGreaterThanOrEqual(summaries.count, 1)
         XCTAssertTrue(
-            app.staticTexts["A batch of Starlink satellites for global internet coverage."].waitForExistence(timeout: 3)
-                || summaries.element(boundBy: 0).label.contains("Starlink")
-                || summaries.element(boundBy: 0).label.contains("ISS")
+            app.staticTexts["Space Force Starshield satellites"].waitForExistence(timeout: 3)
+                || summaries.element(boundBy: 0).label.contains("Starshield")
         )
+        XCTAssertGreaterThanOrEqual(summaries.count, 2)
+        let firstSummary = summaries.element(boundBy: 0).label
+        let secondSummary = summaries.element(boundBy: 1).label
+        XCTAssertEqual(firstSummary, "Space Force Starshield satellites")
+        XCTAssertEqual(secondSummary, "Space Force Starshield satellites")
+        XCTAssertTrue(app.staticTexts["USSF-494"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["USSF-xxx (\"R-10\")"].waitForExistence(timeout: 3))
+        let upcomingLabels = upcomingCards.allElementsBoundByIndex.map(\.label)
+        XCTAssertGreaterThanOrEqual(Set(upcomingLabels).count, 2, upcomingLabels.joined(separator: " | "))
         XCTAssertTrue(app.descendants(matching: .any)["home.conditions"].waitForExistence(timeout: 3))
         for name in ["surface", "winds", "beach", "visibility"] {
             let tile = app.descendants(matching: .any)["home.condition.\(name)"]

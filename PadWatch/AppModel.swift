@@ -116,30 +116,30 @@ final class AppModel: ObservableObject {
         )
         let followOn = Launch(
             id: "fixture-upcoming-1",
-            name: "Starlink Group 12-8",
+            name: "USSF-494",
             provider: "SpaceX",
             vehicle: "Falcon 9",
-            mission: "Starlink",
-            missionDescription: "A batch of Starlink satellites for global internet coverage. Additional notes stay off the card.",
-            missionType: "Communications",
+            mission: "USSF-494",
+            missionDescription: "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program.",
+            missionType: "Government/Top Secret",
             orbit: "LEO",
-            pad: "SLC-40",
-            location: "Cape Canaveral, FL",
-            net: now.addingTimeInterval(3 * 24 * 60 * 60 + 14 * 60 * 60),
+            pad: "SLC-4E",
+            location: "Vandenberg SFB, CA",
+            net: now.addingTimeInterval(8 * 24 * 60 * 60 + 2 * 60 * 60),
             status: .go
         )
         let later = Launch(
             id: "fixture-upcoming-2",
-            name: "Crew Flight",
+            name: "USSF-xxx (\"R-10\")",
             provider: "SpaceX",
             vehicle: "Falcon 9",
-            mission: "Crew",
-            missionDescription: "Crew rotation flight to the International Space Station.",
-            missionType: "Human Exploration",
+            mission: "USSF-xxx",
+            missionDescription: "Note: USSF designation TBD.\n\nA classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program.",
+            missionType: "Government/Top Secret",
             orbit: "LEO",
-            pad: "LC-39A",
-            location: "Kennedy Space Center, FL",
-            net: now.addingTimeInterval(12 * 24 * 60 * 60),
+            pad: "SLC-4E",
+            location: "Vandenberg SFB, CA",
+            net: now.addingTimeInterval(9 * 24 * 60 * 60 + 5 * 60 * 60),
             status: .tbd
         )
         let model = AppModel(backend: nil, clock: { Date() }, fixture: true)
@@ -204,7 +204,7 @@ final class AppModel: ObservableObject {
                 title: "U.S. Spacewalk 102",
                 subtitle: "NASA+",
                 provider: .nasaPlus,
-                scheduledStartISO8601: ISO8601DateFormatter().string(from: now.addingTimeInterval(4 * 24 * 60 * 60)),
+                scheduledStartISO8601: ISO8601DateFormatter().string(from: now.addingTimeInterval(20 * 24 * 60 * 60)),
                 description: "ISS exterior maintenance spacewalk. Extra schedule notes stay off the card."
             )
         ]
