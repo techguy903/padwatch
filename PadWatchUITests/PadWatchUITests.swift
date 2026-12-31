@@ -27,6 +27,24 @@ final class PadWatchUITests: XCTestCase {
         return app
     }
 
+    private func assertPreviewFits1080pSafeArea(_ preview: XCUIElement, in app: XCUIApplication) {
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(window.width, 0)
+        XCTAssertGreaterThan(window.height, 0)
+        XCTAssertGreaterThanOrEqual(preview.frame.minX, 88)
+        XCTAssertGreaterThanOrEqual(preview.frame.minY, 58)
+        XCTAssertLessThanOrEqual(preview.frame.maxX, window.maxX - 88)
+        XCTAssertLessThanOrEqual(preview.frame.maxY, window.maxY - 58)
+        let readout = app.descendants(matching: .any)["home.conditionsReadout"]
+        if readout.exists {
+            XCTAssertFalse(preview.frame.intersects(readout.frame))
+        }
+        let watchLive = app.buttons["home.watchLive"]
+        if watchLive.exists {
+            XCTAssertFalse(preview.frame.intersects(watchLive.frame))
+        }
+    }
+
     func testColdLaunchShowsCountdownStatusAndConditions() {
         let app = launch()
         let countdown = app.descendants(matching: .any)["home.countdown"]
@@ -246,6 +264,41 @@ final class PadWatchUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["NOW PLAYING ON NASA+"].exists)
         XCTAssertFalse(app.staticTexts["1080p HLS"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["home.standbyBackground"].exists)
+        assertPreviewFits1080pSafeArea(preview, in: app)
+        XCTAssertEqual(preview.frame.width, 540, accuracy: 8)
+        XCTAssertFalse(app.descendants(matching: .any)["home.spaceXPreview"].exists)
+    }
+
+    func testSpaceXFocusPreviewShowsStandbyCopyInsideSafeArea() {
+        let app = launch()
+        let watchLive = app.buttons["home.watchLive"]
+        XCTAssertTrue(watchLive.waitForExistence(timeout: 10))
+        XCTAssertTrue(
+            moveFocus(to: app.buttons["home.stream.launch-broadcast"], pressing: .up)
+                || moveFocus(to: app.buttons["home.stream.launch-broadcast"], pressing: .left)
+        )
+        let preview = app.descendants(matching: .any)["home.spaceXPreview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            preview.label.contains("Standing by")
+                || app.staticTexts["Standing by"].waitForExistence(timeout: 3)
+        )
+        XCTAssertTrue(
+            preview.label.contains("Next up:")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Next up:")).firstMatch.waitForExistence(timeout: 3)
+        )
+        XCTAssertTrue(
+            preview.label.contains("Orbital Test Flight")
+                || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Orbital Test Flight")).firstMatch.exists
+        )
+        XCTAssertTrue(
+            preview.label.contains("Press Select for standby info")
+                || app.staticTexts["Press Select for standby info"].waitForExistence(timeout: 3)
+        )
+        XCTAssertFalse(app.descendants(matching: .any)["home.nasaPreview"].exists)
+        XCTAssertFalse(app.staticTexts["1080p HLS"].exists)
+        assertPreviewFits1080pSafeArea(preview, in: app)
+        XCTAssertEqual(preview.frame.width, 540, accuracy: 8)
     }
 
     func testUtilityFocusShowsCaptionBelowFixedCircularButtons() {

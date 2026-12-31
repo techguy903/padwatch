@@ -147,6 +147,77 @@ final class HomeRedesignCopyTests: XCTestCase {
         XCTAssertFalse(preview.nowPlayingLine.contains("NOW PLAYING ON NASA+"))
     }
 
+    func testSpaceXLivePreviewUsesWorkerSubtitleThenLaunchName() {
+        let live = StreamSource(
+            id: "launch-broadcast",
+            title: "SpaceX",
+            subtitle: "Starship Flight 12",
+            provider: .xBroadcast,
+            badge: .live
+        )
+        let launch = Launch(
+            id: "hero",
+            name: "Starship Flight Test",
+            provider: "SpaceX",
+            status: .go
+        )
+        let preview = SpaceXPreviewCopy.make(stream: live, launch: launch)
+        XCTAssertTrue(preview.isLive)
+        XCTAssertEqual(preview.headline, "Now playing: Starship Flight 12")
+        XCTAssertNil(preview.detail)
+        XCTAssertEqual(preview.hint, "Press Select to watch live")
+        XCTAssertFalse(preview.headline.contains("1080p"))
+        XCTAssertFalse(preview.headline.contains("HLS"))
+
+        let untitled = StreamSource(
+            id: "launch-broadcast",
+            title: "SpaceX",
+            subtitle: "  ",
+            provider: .xBroadcast,
+            badge: .live
+        )
+        let named = SpaceXPreviewCopy.make(stream: untitled, launch: launch)
+        XCTAssertEqual(named.headline, "Now playing: Starship Flight Test")
+
+        let fallback = SpaceXPreviewCopy.make(stream: untitled, launch: nil)
+        XCTAssertEqual(fallback.headline, "Now playing: SpaceX Live Broadcast")
+    }
+
+    func testSpaceXStandbyPreviewShowsNextUpcomingLaunch() {
+        let standby = StreamSource(
+            id: "launch-broadcast",
+            title: "SpaceX",
+            subtitle: nil,
+            provider: .xBroadcast,
+            badge: .standby
+        )
+        let launch = Launch(
+            id: "hero",
+            name: "Starship Flight Test",
+            provider: "SpaceX",
+            net: Fixture.date("2026-12-31T22:00:00Z"),
+            status: .go
+        )
+        let preview = SpaceXPreviewCopy.make(
+            stream: standby,
+            launch: launch,
+            timeZone: TimeZone(secondsFromGMT: 0)!
+        )
+        XCTAssertFalse(preview.isLive)
+        XCTAssertEqual(preview.headline, "Standing by")
+        XCTAssertEqual(preview.detail, "Next up: Starship Flight Test · THU DEC 31 · 10:00 PM")
+        XCTAssertEqual(preview.hint, "Press Select for standby info")
+
+        let undated = Launch(id: "hero", name: "Starship Flight Test", provider: "SpaceX", status: .tbd)
+        let withoutTime = SpaceXPreviewCopy.make(stream: standby, launch: undated)
+        XCTAssertEqual(withoutTime.detail, "Next up: Starship Flight Test")
+
+        let empty = SpaceXPreviewCopy.make(stream: standby, launch: nil)
+        XCTAssertEqual(empty.headline, "Standing by")
+        XCTAssertNil(empty.detail)
+        XCTAssertEqual(empty.hint, "Press Select for standby info")
+    }
+
     func testUpcomingEyebrowsUseProviderAndLocalDateTime() {
         let chicago = TimeZone(identifier: "America/Chicago")!
         let now = Fixture.date("2026-12-23T18:00:00Z")

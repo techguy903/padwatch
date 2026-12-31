@@ -211,6 +211,11 @@ struct HomeView: View {
                 linearNowPlayingTitle: model.nasaPlusLinearNowPlayingTitle
             ),
             nasaFocused: focus == .stream(HomeStreamID.nasaPlus),
+            spaceXPreview: SpaceXPreviewCopy.make(
+                stream: spaceXStream,
+                launch: model.hero ?? model.launches.first
+            ),
+            spaceXFocused: focus == .stream(HomeStreamID.spaceX),
             refreshFeedback: model.refreshFeedback,
             focus: $focus,
             onSelectStream: selectStream,
@@ -378,6 +383,8 @@ private struct HomeTopBar: View {
     var conditionsLine: String
     var nasaPreview: NASAPlusPreview
     var nasaFocused: Bool
+    var spaceXPreview: SpaceXPreview
+    var spaceXFocused: Bool
     var refreshFeedback: AppModel.RefreshFeedback
     var focus: FocusState<HomeFocus?>.Binding
     var onSelectStream: (StreamSource) -> Void
@@ -451,7 +458,12 @@ private struct HomeTopBar: View {
             )
         }
         .overlay(alignment: .topLeading) {
-            if nasaFocused {
+            if spaceXFocused {
+                SpaceXPreviewCard(preview: spaceXPreview)
+                    .padding(.top, 66)
+                    .padding(.leading, CGFloat(layout.brandMarkSize) + 33)
+                    .allowsHitTesting(false)
+            } else if nasaFocused {
                 NASAPlusPreviewCard(preview: nasaPreview)
                     .padding(.top, 66)
                     .padding(.leading, 196)
@@ -546,7 +558,7 @@ private struct NASAPlusPreviewCard: View {
                 Text(preview.nowPlayingLine)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(Theme.primaryText)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !preview.detail.isEmpty {
@@ -568,10 +580,45 @@ private struct NASAPlusPreviewCard: View {
                 .foregroundStyle(Theme.quiet)
         }
         .padding(18)
-        .frame(width: 476, alignment: .leading)
+        .frame(width: 540, alignment: .leading)
         .liquidGlassCard(cornerRadius: 18)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home.nasaPreview")
+    }
+}
+
+private struct SpaceXPreviewCard: View {
+    var preview: SpaceXPreview
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                Circle()
+                    .fill(preview.isLive ? Theme.liveGreen : Theme.standbyRed)
+                    .frame(width: 8, height: 8)
+                    .padding(.top, 8)
+                Text(preview.headline)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(Theme.primaryText)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let detail = preview.detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(preview.hint)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.quiet)
+        }
+        .padding(18)
+        .frame(width: 540, alignment: .leading)
+        .liquidGlassCard(cornerRadius: 18)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.spaceXPreview")
     }
 }
 
