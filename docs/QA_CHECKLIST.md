@@ -37,8 +37,9 @@ Locked checks before a TestFlight or App Store submission. A row is done only wh
 
 - [ ] Cold launch focuses Watch Live. Select opens the player when SpaceX is live, or the SpaceX standby modal when SpaceX is standing by.
 - [ ] Dismissing the player returns focus to the control that opened it: Watch Live, or the specific stream pill.
-- [ ] About and Refresh sit at the top-right after the Starbase readout. The Upcoming row is above the fold, and the conditions strip is reachable by scrolling down at 1080p.
-- [ ] Focused Watch Live, SpaceX / NASA+ pills, Refresh / About, Upcoming, and Conditions cards use the monochrome Focused Liquid Glass treatment. Focusing NASA+ shows the Now Playing preview with no technical stream badges.
+- [ ] About and Refresh sit at the top-right after the 24 pt Starbase readout as fixed circular buttons. Focusing either one shows an 18–20 pt caption below the circle and does not shift the top bar. At 1080p the Upcoming row and the four Starbase Conditions tiles sit inside the safe area with a uniform 36 pt gap and no dead space between those sections.
+- [ ] Home shows the Pad 2 at Midnight standby background whenever SpaceX is not playing live, with a left readability scrim and a bottom fade into black. Focusing NASA+ shows the Now Playing preview with no technical stream badges.
+- [ ] Focused Watch Live, SpaceX / NASA+ pills, Refresh / About, Upcoming, and Conditions cards use the monochrome Focused Liquid Glass treatment.
 - [ ] Play/Pause toggles the current item. Menu closes an overlay first, then leaves the player, then leaves Home for the Apple TV home screen.
 - [ ] Swipe up opens the horizontal stream shelf along the bottom. Swipe down opens the HUD, which dismisses itself after about 10 seconds. The gesture hint fades after about 5 seconds of playback.
 
