@@ -145,15 +145,30 @@ final class HomeRedesignCopyTests: XCTestCase {
         XCTAssertFalse(preview.programTitle.contains("1080p"))
     }
 
-    func testUpcomingEyebrowsUseProviderAndDayCount() {
+    func testUpcomingEyebrowsUseProviderAndLocalDateTime() {
+        let chicago = TimeZone(identifier: "America/Chicago")!
         let now = Fixture.date("2026-12-23T18:00:00Z")
         XCTAssertEqual(
-            HomeUpcomingCopy.eyebrow(provider: "SpaceX", net: Fixture.date("2026-12-26T18:00:00Z"), now: now),
-            "SPACEX · IN 3 DAYS"
+            HomeUpcomingCopy.eyebrow(
+                provider: "SpaceX",
+                net: Fixture.date("2026-12-26T18:00:00Z"),
+                now: now,
+                timeZone: chicago
+            ),
+            "SPACEX · SAT DEC 26 · 12:00 PM"
         )
         XCTAssertEqual(
-            HomeUpcomingCopy.eyebrow(provider: "NASA+", net: Fixture.date("2026-12-24T18:00:00Z"), now: now),
-            "NASA+ · IN 1 DAY"
+            HomeUpcomingCopy.eyebrow(
+                provider: "NASA+",
+                net: Fixture.date("2026-12-24T18:00:00Z"),
+                now: now,
+                timeZone: chicago
+            ),
+            "NASA+ · THU DEC 24 · 12:00 PM"
+        )
+        XCTAssertEqual(
+            HomeUpcomingCopy.eyebrow(provider: "SpaceX", net: nil, now: now, timeZone: chicago),
+            "SPACEX · TBD"
         )
     }
 }

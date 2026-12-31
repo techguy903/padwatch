@@ -2,6 +2,8 @@ import XCTest
 @testable import PadWatchCore
 
 final class MissionPurposeTests: XCTestCase {
+    private let chicago = TimeZone(identifier: "America/Chicago")!
+
     func testParserDecodesMissionDescriptionAndType() throws {
         let payload = """
         {
@@ -29,13 +31,10 @@ final class MissionPurposeTests: XCTestCase {
         XCTAssertEqual(launch.missionDescription, "Note: USSF designation TBD.\n\nA batch of Starlink satellites for global internet coverage. Extra paragraph stays off the card.")
         XCTAssertEqual(launch.missionType, "Communications")
         XCTAssertEqual(launch.orbit, "LEO")
-        XCTAssertEqual(
-            launch.missionSummary,
-            "A batch of Starlink satellites for global internet coverage."
-        )
+        XCTAssertEqual(launch.missionSummary, "Starlink broadband satellites")
     }
 
-    func testMissionSummaryStripsLeadingNotePreambleAndKeepsTheFirstSentence() {
+    func testMissionSummaryStripsLeadingNotePreambleAndKeepsAConcisePurpose() {
         let launch = Launch(
             id: "ussf",
             name: "USSF Flight",
@@ -51,10 +50,67 @@ final class MissionPurposeTests: XCTestCase {
         )
         XCTAssertEqual(
             launch.missionSummary,
-            "The booster will deliver a classified payload to geosynchronous orbit."
+            "The booster will deliver a classified payload to geosynchronous orbit"
         )
         XCTAssertFalse(launch.missionSummary?.localizedCaseInsensitiveContains("Note:") == true)
         XCTAssertFalse(launch.missionSummary?.contains("Tracking notes") == true)
+        XCTAssertLessThanOrEqual(launch.missionSummary?.count ?? 0, MissionPurpose.trimLimit)
+    }
+
+    func testStarshieldBoilerplateDistillsToAShortPurpose() {
+        let summary = MissionPurpose.summary(
+            description: "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program.",
+            type: "Government/Top Secret",
+            orbit: "LEO"
+        )
+        XCTAssertEqual(summary, "Space Force Starshield satellites")
+        XCTAssertLessThanOrEqual(summary?.count ?? 0, MissionPurpose.conciseLimit)
+    }
+
+    func testAmazonLeoBoilerplateDistillsToBroadbandSatellites() {
+        let summary = MissionPurpose.summary(
+            description: "Amazon Leo, formerly known as Project Kuiper, is a mega constellation of satellites in Low Earth Orbit designed to offer broadband internet access managed by Kuiper Systems LLC, a subsidiary of Amazon.",
+            type: "Communications",
+            orbit: "LEO"
+        )
+        XCTAssertEqual(summary, "Low Earth Orbit broadband internet satellites")
+        XCTAssertLessThanOrEqual(summary?.count ?? 0, MissionPurpose.conciseLimit)
+    }
+
+    func testStarlinkBoilerplateDistillsToBroadbandSatellites() {
+        let summary = MissionPurpose.summary(
+            description: "A batch of satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
+            type: "Communications",
+            orbit: "LEO"
+        )
+        XCTAssertEqual(summary, "Starlink broadband satellites")
+    }
+
+    func testNROLBoilerplateDistillsToReconnaissanceSatellites() {
+        let summary = MissionPurpose.summary(
+            description: "Seventeenth batch of satellites for a reconnaissance satellite constellation built by SpaceX and Northrop Grumman for the National Reconnaissance Office to provide imaging and other intelligence data.",
+            type: "Government/Top Secret",
+            orbit: "LEO"
+        )
+        XCTAssertEqual(summary, "NRO reconnaissance satellites")
+    }
+
+    func testLongGenericDescriptionStripsFillerAndTrimsAtAWordBoundary() {
+        let summary = MissionPurpose.concisePhrase(
+            from: "This mission will deliver a rideshare stack of commercial microsatellites and government hosted payloads into a mid-inclination orbit after a long coast."
+        )
+        XCTAssertEqual(
+            summary,
+            "Deliver a rideshare stack of commercial microsatellites and"
+        )
+        XCTAssertLessThanOrEqual(summary?.count ?? 0, MissionPurpose.trimLimit)
+        XCTAssertFalse(summary?.localizedCaseInsensitiveContains("This mission will") == true)
+
+        let launchOf = MissionPurpose.concisePhrase(from: "Launch of a lunar lander pathfinder for a later crew flight.")
+        XCTAssertEqual(launchOf, "A lunar lander pathfinder for a later crew flight")
+
+        let missionTo = MissionPurpose.concisePhrase(from: "A mission to resupply the space station with cargo and science.")
+        XCTAssertEqual(missionTo, "Resupply the space station with cargo and science")
     }
 
     func testMissionSummaryFallsBackToTypeAndOrbit() {
@@ -132,9 +188,65 @@ final class MissionPurposeTests: XCTestCase {
             description: "ISS exterior maintenance spacewalk. Extra NASA notes stay off the card."
         )
 
-        let items = HomeUpcomingCopy.items(launches: [launch], nasaEvents: [nasa], now: now)
+        let items = HomeUpcomingCopy.items(
+            launches: [launch],
+            nasaEvents: [nasa],
+            now: now,
+            timeZone: chicago
+        )
         XCTAssertEqual(items.map(\.id), ["nasa-plus-u-s-spacewalk-102", "spacex-next"])
-        XCTAssertEqual(items[0].subtitle, "ISS exterior maintenance spacewalk.")
-        XCTAssertEqual(items[1].subtitle, "A batch of Starlink satellites for global internet coverage.")
+        XCTAssertEqual(items[0].subtitle, "ISS exterior maintenance spacewalk")
+        XCTAssertEqual(items[1].subtitle, "Starlink broadband satellites")
+        XCTAssertEqual(items[0].eyebrow, "NASA+ · THU DEC 24 · 5:00 AM")
+        XCTAssertEqual(items[1].eyebrow, "SPACEX · SUN DEC 27 · 4:30 PM")
+    }
+
+    func testSiblingStarshieldFlightsHaveDistinctCardText() {
+        let now = Fixture.date("2026-12-31T18:00:00Z")
+        let shared = "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program."
+        let first = Launch(
+            id: "ussf-494",
+            name: "USSF-494",
+            provider: "SpaceX",
+            missionDescription: shared,
+            missionType: "Government/Top Secret",
+            orbit: "LEO",
+            pad: "SLC-4E",
+            location: "Vandenberg SFB, CA, USA",
+            net: Fixture.date("2027-01-08T23:02:00Z"),
+            status: .go
+        )
+        let second = Launch(
+            id: "ussf-r10",
+            name: "USSF-xxx (\"R-10\")",
+            provider: "SpaceX",
+            missionDescription: "Note: USSF designation TBD.\n\n\(shared)",
+            missionType: "Government/Top Secret",
+            orbit: "LEO",
+            pad: "SLC-4E",
+            location: "Vandenberg SFB, CA, USA",
+            net: Fixture.date("2027-01-10T02:45:00Z"),
+            status: .tbd
+        )
+
+        XCTAssertEqual(first.missionSummary, second.missionSummary)
+        XCTAssertEqual(first.missionSummary, "Space Force Starshield satellites")
+
+        let items = HomeUpcomingCopy.items(
+            launches: [first, second],
+            nasaEvents: [],
+            now: now,
+            timeZone: chicago
+        )
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items[0].eyebrow, "SPACEX · FRI JAN 8 · 5:02 PM")
+        XCTAssertEqual(items[1].eyebrow, "SPACEX · SAT JAN 9 · 8:45 PM")
+        XCTAssertNotEqual(items[0].eyebrow, items[1].eyebrow)
+
+        let firstCard = [items[0].eyebrow, items[0].title, items[0].subtitle ?? ""].joined(separator: " · ")
+        let secondCard = [items[1].eyebrow, items[1].title, items[1].subtitle ?? ""].joined(separator: " · ")
+        XCTAssertNotEqual(firstCard, secondCard)
+        XCTAssertTrue(firstCard.contains("5:02 PM"))
+        XCTAssertTrue(secondCard.contains("8:45 PM"))
     }
 }
