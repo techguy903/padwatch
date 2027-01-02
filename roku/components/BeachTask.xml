@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="BeachTask" extends="Task">
+  <interface>
+    <field id="force" type="boolean" value="false" />
+    <field id="site" type="assocarray" />
+    <field id="result" type="assocarray" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/source/LaunchSite.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Cache.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Http.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Format.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Parsers.brs" />
+  <script type="text/brightscript" uri="pkg:/components/BeachTask.brs" />
+</component>

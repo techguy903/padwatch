@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="MainScene" extends="Scene">
+  <interface>
+    <field id="launchArgs" type="assocarray" alwaysNotify="true" onChange="onLaunchArgs" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/source/LaunchSite.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Cache.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Format.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Parsers.brs" />
+  <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+  <children>
+    <HomeScreen id="home" />
+    <PlayerScreen id="player" visible="false" />
+    <StandbyDialog id="standby" visible="false" />
+    <AboutOverlay id="about" visible="false" />
+    <CatalogTask id="catalogTask" />
+    <LaunchLibraryTask id="launchTask" />
+    <NASAPlusTask id="nasaTask" />
+    <NASAPlusNowPlayingTask id="nasaNowPlayingTask" />
+    <NWSTask id="nwsTask" />
+    <OpenMeteoTask id="meteoTask" />
+    <BeachTask id="beachTask" />
+    <TFRTask id="tfrTask" />
+    <Timer id="countdownTimer" duration="1" repeat="true" />
+    <Timer id="catalogTimer" duration="75" repeat="true" />
+    <Timer id="conditionsTimer" duration="300" repeat="true" />
+  </children>
+</component>

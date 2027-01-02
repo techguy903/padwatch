@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="PlayerScreen" extends="Group">
+  <interface>
+    <field id="streams" type="array" onChange="onStreams" />
+    <field id="activeStreamId" type="string" />
+    <field id="conditions" type="assocarray" onChange="onConditions" />
+    <field id="countdownLine" type="string" onChange="onCountdown" />
+    <field id="command" type="string" alwaysNotify="true" onChange="onCommand" />
+    <field id="playerEvent" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/source/LaunchSite.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Cache.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Format.brs" />
+  <script type="text/brightscript" uri="pkg:/source/Parsers.brs" />
+  <script type="text/brightscript" uri="pkg:/components/PlayerScreen.brs" />
+
+  <children>
+    <Video id="video" width="1920" height="1080" enableUI="false" />
+    <Rectangle id="slateScrim" width="1920" height="1080" color="0x000000E6" visible="false" />
+
+    <Group id="slate" translation="[360, 280]" visible="false">
+      <Poster uri="pkg:/images/modal-panel.9.png" width="1200" height="520" />
+      <Label id="slateCountdown" text="T- --:--:--" translation="[48, 40]" width="1104" horizAlign="center" color="0xF0F0FAFF">
+        <Font role="font" uri="font:LargeBoldSystemFont" size="52" />
+      </Label>
+      <Label id="slateReason" text="This stream is not live yet." translation="[48, 130]" width="1104" horizAlign="center" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="24" />
+      </Label>
+      <Group id="slateSwitch" translation="[180, 250]">
+        <Poster id="slateSwitchBg" uri="pkg:/images/pill-focus.9.png" width="380" height="68" />
+        <Label text="Switch Stream" translation="[0, 18]" width="380" horizAlign="center" color="0xF0F0FAFF">
+          <Font role="font" uri="font:MediumBoldSystemFont" size="24" />
+        </Label>
+      </Group>
+      <Group id="slateHome" translation="[640, 250]">
+        <Poster id="slateHomeBg" uri="pkg:/images/pill-panel.9.png" width="380" height="68" />
+        <Label text="Back to Home" translation="[0, 18]" width="380" horizAlign="center" color="0xF0F0FAFF">
+          <Font role="font" uri="font:MediumBoldSystemFont" size="24" />
+        </Label>
+      </Group>
+      <Label text="Up for streams  ·  Down for conditions  ·  Back returns Home" translation="[48, 360]" width="1104" horizAlign="center" color="0xCBD5E1FF">
+        <Font role="font" uri="font:SmallSystemFont" size="20" />
+      </Label>
+    </Group>
+
+    <Group id="switcher" translation="[90, 752]" visible="false">
+      <Poster uri="pkg:/images/modal-panel.9.png" width="1740" height="250" />
+      <Label text="Streams" translation="[28, 18]" color="0xF0F0FAFF">
+        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+      </Label>
+      <Group id="switch0" translation="[28, 72]">
+        <Poster id="switch0Bg" uri="pkg:/images/card-panel.9.png" width="820" height="140" />
+        <Label id="switch0Badge" text="STANDBY" translation="[24, 24]" color="0xA1A1AAFF">
+          <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+        </Label>
+        <Label id="switch0Title" text="SpaceX" translation="[24, 64]" color="0xF0F0FAFF">
+          <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
+        </Label>
+      </Group>
+      <Group id="switch1" translation="[888, 72]">
+        <Poster id="switch1Bg" uri="pkg:/images/card-panel.9.png" width="820" height="140" />
+        <Label id="switch1Badge" text="LIVE" translation="[24, 24]" color="0xA1A1AAFF">
+          <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+        </Label>
+        <Label id="switch1Title" text="NASA+" translation="[24, 64]" color="0xF0F0FAFF">
+          <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
+        </Label>
+      </Group>
+    </Group>
+
+    <Group id="hud" translation="[90, 60]" visible="false">
+      <Poster uri="pkg:/images/modal-panel.9.png" width="1740" height="280" />
+      <Label id="hudTitle" text="Launch HUD" translation="[28, 18]" color="0xF0F0FAFF">
+        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+      </Label>
+      <Group id="pinBtn" translation="[1392, 16]">
+        <Poster id="pinBg" uri="pkg:/images/pill-panel.9.png" width="320" height="48" />
+        <Label id="pinLabel" text="Pin Mini HUD" translation="[0, 10]" width="320" horizAlign="center" color="0xF0F0FAFF">
+          <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+        </Label>
+      </Group>
+      <Label id="hudSurface" text="Surface —" translation="[28, 84]" width="400" wrap="true" maxLines="4" color="0xF0F0FAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="22" />
+      </Label>
+      <Label id="hudWinds" text="Upper winds —" translation="[448, 84]" width="400" wrap="true" maxLines="4" color="0xF0F0FAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="22" />
+      </Label>
+      <Label id="hudBeach" text="Beach —" translation="[868, 84]" width="380" wrap="true" maxLines="4" color="0xF0F0FAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="22" />
+      </Label>
+      <Label id="hudAir" text="Airspace —" translation="[1268, 84]" width="440" wrap="true" maxLines="4" color="0xF0F0FAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="22" />
+      </Label>
+    </Group>
+
+    <Label id="miniHud" text="" translation="[980, 60]" width="850" horizAlign="right" color="0xF0F0FAFF" visible="false">
+      <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+    </Label>
+    <Label id="hint" text="Up streams   ·   Down conditions   ·   Back Home" translation="[90, 990]" color="0xFFFFFFC8" visible="true">
+      <Font role="font" uri="font:SmallSystemFont" size="20" />
+    </Label>
+  </children>
+</component>

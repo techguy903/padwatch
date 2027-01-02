@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="AboutOverlay" extends="Group">
+  <interface>
+    <field id="closed" type="boolean" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+  <script type="text/brightscript" uri="pkg:/components/AboutOverlay.brs" />
+  <children>
+    <Rectangle id="aboutScrim" width="1920" height="1080" color="0x000000CC" opacity="0.80" />
+    <Poster id="aboutCard" uri="pkg:/images/modal-panel.9.png" translation="[340, 120]" width="1240" height="840" />
+
+    <LayoutGroup id="aboutCopy" translation="[380, 148]" itemSpacings="[16, 16, 16, 20]">
+      <Label id="aboutTitle" text="About" width="1160" height="50" color="0xF0F0FAFF">
+        <Font role="font" uri="font:LargeBoldSystemFont" size="42" />
+      </Label>
+      <Label id="disclaimer" width="1160" height="64" wrap="true" maxLines="2" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="22" />
+      </Label>
+      <Label id="summary" width="1160" height="120" wrap="true" maxLines="4" color="0xF0F0FAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="22" />
+      </Label>
+      <Label id="privacy" width="1160" height="56" wrap="true" maxLines="2" color="0xA1A1AAFF">
+        <Font role="font" uri="font:SmallSystemFont" size="20" />
+      </Label>
+    </LayoutGroup>
+
+    <Rectangle id="aboutDivider" translation="[380, 506]" width="1160" height="2" color="0xFFFFFF2E" />
+    <Rectangle id="qrPlate" translation="[380, 528]" width="112" height="112" color="0xFFFFFFFF" />
+    <Poster id="supportQR" uri="pkg:/images/support-qr.png" translation="[388, 536]" width="96" height="96" loadWidth="96" loadHeight="96" loadDisplayMode="scaleToFit" />
+    <Label id="supportTitle" text="Support &amp; Feedback" translation="[516, 532]" width="1040" height="28" color="0xF0F0FAFF">
+      <Font role="font" uri="font:SmallBoldSystemFont" size="22" />
+    </Label>
+    <Label id="supportCaption" text="Scan or visit liftoff.alexraybeard.com/support" translation="[516, 564]" width="1040" height="26" color="0xA1A1AAFF">
+      <Font role="font" uri="font:SmallSystemFont" size="20" />
+    </Label>
+    <Label id="privacyURL" text="Privacy Policy: https://liftoff.alexraybeard.com/privacy" translation="[516, 596]" width="1040" height="26" color="0xF0F0FAFF">
+      <Font role="font" uri="font:SmallSystemFont" size="20" />
+    </Label>
+    <Label id="siteURL" text="Website: https://liftoff.alexraybeard.com" translation="[516, 628]" width="1040" height="26" color="0xF0F0FAFF">
+      <Font role="font" uri="font:SmallSystemFont" size="20" />
+    </Label>
+    <Label id="aboutFooter" text="Press Back to return Home" translation="[380, 900]" width="1160" height="28" color="0xCBD5E1FF">
+      <Font role="font" uri="font:SmallSystemFont" size="20" />
+    </Label>
+  </children>
+</component>
